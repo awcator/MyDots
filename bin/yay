@@ -33,9 +33,13 @@ RST='\033[0m'
 # ─── Mode Detection ──────────────────────────────────────────────────────────
 
 NOCONFIRM=false
+_args=()
 for arg in "$@"; do
+    [[ "$arg" == "--no-confirm" ]] && arg="--noconfirm"  # real yay rejects the hyphenated form
     [[ "$arg" == "--noconfirm" ]] && NOCONFIRM=true
+    _args+=("$arg")
 done
+set -- "${_args[@]}"
 
 # ─── Utilities ────────────────────────────────────────────────────────────────
 
