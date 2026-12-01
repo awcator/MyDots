@@ -27,6 +27,9 @@ trust_level = "trusted"
 [projects."/home/awcator/Documents/ri-project-occulus/enterprise-imaging/ohif-build-workspace"]
 trust_level = "trusted"
 
+[projects."/home/awcator/AndroidStudioProjects/AppLocker"]
+trust_level = "trusted"
+
 [tui]
 screen_reader_detection_done = true
 resume_cwd = "session"

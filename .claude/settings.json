@@ -34,7 +34,6 @@
     ],
     "defaultMode": "bypassPermissions"
   },
-  "model": "gemini-3.8-flash-high",
   "hooks": {
     "Notification": [
       {
@@ -128,6 +127,11 @@
             "type": "command",
             "command": "jq -r '\"Task completed ✔\\n\" + (.last_assistant_message // \"Done\" | split(\"\\n\")[0] | if length > 120 then .[0:120] + \"…\" else . end)' | { read -r line1; read -r line2; notify-send -t 5000 -i dialog-information 'Claude Code' \"${line1}\n${line2}\" 2>/dev/null || true; }",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/voice/tts.sh",
+            "timeout": 15
           }
         ]
       }
@@ -180,7 +184,14 @@
       "autoCompactWindow": "auto"
     },
     "claude-opus-5-5": {
-      "autoCompactWindow": "auto"
+      "autoCompactWindow": 100000
+    },
+    "claude-opus-4-6": {
+      "effortLevel": "xhigh",
+      "autoCompactWindow": 100000
+    },
+    "claude-opus-5": {
+      "autoCompactWindow": 100000
     }
   },
   "awaySummaryEnabled": true,

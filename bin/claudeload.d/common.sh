@@ -106,12 +106,12 @@ _cl_spawn_proxy() {
     tmux new-window -d -t proxies -n "$name" "$@"
   fi
 
-  local i
-  for ((i=0; i<30; i++)); do
+  local i wait="${_CL_SPAWN_WAIT:-30}"
+  for ((i=0; i<wait; i++)); do
     _cl_port_up "$port" && return 0
     sleep 1
   done
-  _cl_warn "$name: warning — :$port not up after 30 s"
+  _cl_warn "$name: warning — :$port not up after ${wait} s"
   return 1
 }
 
