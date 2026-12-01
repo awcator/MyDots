@@ -1,0 +1,48 @@
+{
+  "web-search": {
+    "type": "stdio",
+    "command": "node",
+    "args": [
+      "/home/awcator/.claude/mcp-servers/web-search/index.js"
+    ],
+    "env": {}
+  },
+  "whatsapp": {
+    "type": "stdio",
+    "command": "/home/awcator/.claude/mcp-servers/whatapp/mcp/wa-mcp",
+    "args": [],
+    "env": {
+      "WA_BIN": "/home/awcator/.claude/mcp-servers/whatapp/wa",
+      "TTS_BIN": "/home/awcator/.claude/mcp-servers/whatapp/chatterbox-tts",
+      "TTS_VOICE": "nova"
+    }
+  },
+  "claude-shell": {
+    "type": "stdio",
+    "command": "python3",
+    "args": [
+      "/home/awcator/claudeshell/daemon.py"
+    ],
+    "env": {}
+  },
+  "sketchy": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@ddkbs/sketchy"
+    ],
+    "env": {}
+  },
+  "chrome-devtools": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "-y",
+      "chrome-devtools-mcp@latest",
+      "--browserUrl",
+      "http://127.0.0.1:9222"
+    ],
+    "env": {}
+  }
+}

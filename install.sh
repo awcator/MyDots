@@ -129,6 +129,9 @@ should_ignore_repo_path() {
         .claude/mcp-servers)
             return 0
             ;;
+        .claude/claude.json.mcpServers)
+            return 0
+            ;;
     esac
 
     return 1
@@ -471,6 +474,48 @@ copy_system_file() {
     log_info "Copied (system): $rel → $dest"
 }
 
+# ~/.claude.json is mostly Claude-managed state; only its mcpServers block is tracked.
+CLAUDE_JSON="$HOME/.claude.json"
+CLAUDE_MCP_REPO="$DOTDIR/.claude/claude.json.mcpServers"
+
+sync_claude_mcp_servers() {
+    [[ -f "$CLAUDE_JSON" ]] || return 0
+    local tmp
+    tmp="$(mktemp)"
+    jq '.mcpServers // {}' "$CLAUDE_JSON" > "$tmp" || { rm -f "$tmp"; log_warn "Could not parse $CLAUDE_JSON"; return 0; }
+    if [[ -f "$CLAUDE_MCP_REPO" ]] && diff -q "$tmp" "$CLAUDE_MCP_REPO" &>/dev/null; then
+        rm -f "$tmp"; return 0
+    fi
+    log_diff "~/.claude.json mcpServers differs from repo"
+    [[ -f "$CLAUDE_MCP_REPO" ]] && show_diff "$CLAUDE_MCP_REPO" "$tmp"
+    if [[ "$DRY_RUN" == true ]]; then
+        log_dry "Would update: .claude/claude.json.mcpServers"
+        rm -f "$tmp"
+    else
+        mv "$tmp" "$CLAUDE_MCP_REPO"
+        log_sync "Updated repo: .claude/claude.json.mcpServers"
+    fi
+}
+
+link_claude_mcp_servers() {
+    [[ -f "$CLAUDE_MCP_REPO" ]] || return 0
+    if [[ "$DRY_RUN" == true ]]; then
+        log_dry "Would merge .claude/claude.json.mcpServers into ~/.claude.json"
+        return 0
+    fi
+    local tmp
+    tmp="$(mktemp)"
+    # Repo entries win per server; servers only present locally are kept.
+    if [[ -f "$CLAUDE_JSON" ]]; then
+        jq --slurpfile m "$CLAUDE_MCP_REPO" '.mcpServers = ((.mcpServers // {}) * $m[0])' "$CLAUDE_JSON" > "$tmp"
+    else
+        jq '{mcpServers: .}' "$CLAUDE_MCP_REPO" > "$tmp"
+    fi || { rm -f "$tmp"; log_warn "Failed to merge mcpServers into $CLAUDE_JSON"; return 0; }
+    # cat > keeps the original file's inode/permissions
+    cat "$tmp" > "$CLAUDE_JSON" && rm -f "$tmp"
+    log_link "Merged mcpServers into ~/.claude.json"
+}
+
 sync_mcp_server_files() {
     local home_mcp="$HOME/.claude/mcp-servers"
     local abs rel
@@ -568,6 +613,7 @@ do_sync() {
     done < <(list_home_managed_files)
 
     sync_mcp_server_files
+    sync_claude_mcp_servers
 
     echo ""
     if [[ "$DRY_RUN" == true ]]; then
@@ -603,6 +649,7 @@ do_link() {
     fi
 
     link_mcp_server_dirs
+    link_claude_mcp_servers
 
     if [[ "$DRY_RUN" != true ]]; then
         if ! rmdir "$BACKUP_DIR" 2>/dev/null; then
@@ -690,6 +737,9 @@ should_ignore_repo_path() {
             return 0
             ;;
         .claude/mcp-servers)
+            return 0
+            ;;
+        .claude/claude.json.mcpServers)
             return 0
             ;;
     esac
