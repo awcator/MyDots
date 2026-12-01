@@ -5,8 +5,24 @@ export DISPLAY=:0
 FILENAME="$CLAM_VIRUSEVENT_FILENAME"
 VIRUSNAME="$CLAM_VIRUSEVENT_VIRUSNAME"
 TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
-LOG_FILE="/home/awcator/Documents/log/clamav/virus_alert.log"
-JSON_LOG="/home/awcator/Documents/log/clamav/virus_alert.json"
+# clamd runs VirusEvent as its configured `User` (the desktop user); if it runs
+# as root, notify the user owning the active seat0 session instead.
+ALERT_USER="${VIRUS_ALERT_USER:-$(id -un)}"
+if [[ "$ALERT_USER" == root ]]; then
+    ALERT_USER=$(loginctl list-sessions --no-legend 2>/dev/null | awk '$4=="seat0"{print $3; exit}')
+    ALERT_USER="${ALERT_USER:-root}"
+fi
+ALERT_UID=$(id -u "$ALERT_USER")
+ALERT_HOME=$(getent passwd "$ALERT_USER" | cut -d: -f6)
+LOG_DIR="$ALERT_HOME/Documents/log/clamav"
+LOG_FILE="$LOG_DIR/virus_alert.log"
+JSON_LOG="$LOG_DIR/virus_alert.json"
+mkdir -p "$LOG_DIR"
+
+# Run a command as ALERT_USER (sudo only when we are someone else)
+as_user() {
+    if [[ "$(id -un)" == "$ALERT_USER" ]]; then env "$@"; else sudo -u "$ALERT_USER" "$@"; fi
+}
 
 # ─── Gather forensic context ────────────────────────────────────────────────
 FILE_HASH=""
@@ -67,9 +83,9 @@ fi
 NOTIFY_BODY="${NOTIFY_BODY}
 <b>Action:</b> Quarantined + blocked"
 
-sudo -u awcator \
+as_user \
     DISPLAY=:0 \
-    DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$ALERT_UID/bus" \
     notify-send \
     -i "$ICON" \
     -u critical \
@@ -80,8 +96,8 @@ sudo -u awcator \
 
 # ─── Play alert sound ───────────────────────────────────────────────────────
 if command -v paplay &>/dev/null; then
-    sudo -u awcator \
-        XDG_RUNTIME_DIR=/run/user/1000 \
+    as_user \
+        XDG_RUNTIME_DIR="/run/user/$ALERT_UID" \
         paplay /usr/share/sounds/freedesktop/stereo/dialog-warning.oga 2>/dev/null &
 fi
 
