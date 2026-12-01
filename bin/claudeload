@@ -26,7 +26,7 @@ source "$_CLD_ROOT/bin/claudeload.d/common.sh"
 _cl_dispatch() {
   local profile="${1:-}" model="${2:-}"
   if [[ -z "$profile" || "$profile" == menu || "$profile" == m ]]; then
-    profile="$(_cl_pick "Choose Claude Code backend" $'omniroute\tOmniRoute Server\nstrata\tStrata local Qwen Coder\ncodexproxy\tCodex Proxy (Docker)\ncopilot\tGitHub Copilot proxy\njunie\tJetBrains Junie proxy\ndevin\tDevin proxy\ndeepseek\tDeepSeek direct API\nantigravity\tAntigravity account proxy')" || {
+    profile="$(_cl_pick "Choose Claude Code backend" $'omniroute\tOmniRoute Server\nstrata\tStrata local Qwen Coder\npolystrata\tPolyStrata local Inkling-2-Mini\ncodexproxy\tCodex Proxy (Docker)\ncopilot\tGitHub Copilot proxy\njunie\tJetBrains Junie proxy\ndevin\tDevin proxy\ndeepseek\tDeepSeek direct API\nantigravity\tAntigravity account proxy')" || {
       _cl_warn "  cancelled"
       return 1
     }
@@ -41,6 +41,7 @@ _cl_dispatch() {
     codexproxy|codex-proxy|codex|cp) profile=codexproxy ;;
     omniroute|or)                    profile=omniroute ;;
     strata|st)                       profile=strata ;;
+    polystrata|ps|inkling|ink)       profile=strata; model="${model:-inkling}" ;;
     status|s)                        _cl_print_status; return ;;
     *)
       cat <<'EOF'
@@ -55,6 +56,7 @@ claudeload — switch Claude Code backend
   codexproxy  Codex Proxy via Docker
   omniroute   OmniRoute server
   strata      Strata local Qwen Coder
+  polystrata  PolyStrata local Inkling-2-Mini (alias: inkling)
   status      show current config
 
 Usage: source /path/to/MyDots/bin/claudeload <profile> [model]

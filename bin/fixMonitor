@@ -8,23 +8,37 @@ PRIMARY=$(echo "$XRANDR_OUT" | awk '/ connected/ {print $1}' | grep -i 'edp' | h
 
 [ -z "$PRIMARY" ] && { echo "Error: No primary display found."; exit 1; }
 
-DRM_CONNECTED=$(cat /sys/class/drm/*/status 2>/dev/null | grep -cw "^connected")
-XRANDR_CONNECTED=$(echo "$XRANDR_OUT" | grep -c " connected")
-PHYSICAL_CONNECTED=$(( DRM_CONNECTED > XRANDR_CONNECTED ? DRM_CONNECTED : XRANDR_CONNECTED ))
+EXTERNAL=$(echo "$XRANDR_OUT" | awk '/ connected/ {print $1}' | grep -vi 'edp' | head -n1)
+
+# USB-C DP alt-mode often dies after hibernate; reloading the ucsi driver brings it back
+if [ -z "$EXTERNAL" ]; then
+    echo "No external monitor detected, reloading USB-C (ucsi) driver..."
+    sudo -A sh -c 'modprobe -r ucsi_acpi typec_ucsi; modprobe ucsi_acpi'
+    sleep 4
+    XRANDR_OUT=$(xrandr)   # full probe, --current would return the stale cache
+    EXTERNAL=$(echo "$XRANDR_OUT" | awk '/ connected/ {print $1}' | grep -vi 'edp' | head -n1)
+fi
+
 CMD="xrandr"
 
-if [ "$PHYSICAL_CONNECTED" -le 1 ]; then
+if [ -z "$EXTERNAL" ]; then
     echo "Restoring to laptop display (no external monitors detected)."
     for out in $(echo "$XRANDR_OUT" | awk '/ connected| disconnected/ {print $1}'); do
         [ "$out" != "$PRIMARY" ] && CMD="$CMD --output $out --off"
     done
     CMD="$CMD --output $PRIMARY --auto --primary"
     eval "$CMD"
+    # pull every i3 workspace back to the laptop, then refocus the original one
+    if command -v i3-msg >/dev/null; then
+        FOCUSED=$(i3-msg -t get_workspaces | jq -r '.[] | select(.focused) | .name')
+        i3-msg -t get_workspaces | jq -r --arg p "$PRIMARY" '.[] | select(.output != $p) | .name' |
+            while IFS= read -r ws; do
+                i3-msg "workspace \"$ws\"; move workspace to output $PRIMARY" >/dev/null
+            done
+        [ -n "$FOCUSED" ] && i3-msg "workspace \"$FOCUSED\"" >/dev/null
+    fi
     exit 0
 fi
-
-EXTERNAL=$(echo "$XRANDR_OUT" | awk '/ connected/ {print $1}' | grep -vi 'edp' | head -n1)
-[ -z "$EXTERNAL" ] && { echo "Error: No external display found in xrandr."; exit 1; }
 
 echo "Primary: $PRIMARY | External: $EXTERNAL | Position: $POSITION"
 

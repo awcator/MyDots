@@ -1,7 +1,9 @@
 {
-  "note": "Coding-strength order for Claude Code. The leading entries use Vals AI Terminal-Bench 4.0 (2026-11-09); SWE model placement also considers Cognition coding evaluations. Nemotron 3.5 Super and MAI-Code 1.1 Flash placement considers NVIDIA and Microsoft coding evaluations. Older OpenAI families follow official model guidance. Remaining entries retain the earlier local snapshot and family ordering, so close cross-family positions are estimates. Provider IDs stay separate. New IDs appear first; known models without comparable strength data appear after ranked coding models. Sources: https://www.vals.ai/benchmarks/terminal-bench-4 , https://cognition.com/blog/swe-2-flash , https://cognition.com/blog/swe-1-7 , https://research.nvidia.com/labs/nemotron/Nemotron-3.5-Super-and-Lightning/ , https://microsoft.ai/news/mai-code-1-1-flash-br-better-faster-at-a-quarter-of-the-cost/ , https://developers.openai.com/api/docs/models/all , https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties . No ranking API is called at runtime.",
+  "note": "Coding-strength order for Claude Code. The leading entries use Vals AI Terminal-Bench 4.0 (2026-11-09); SWE model placement also considers Cognition coding evaluations. Nemotron 3.5 Super and MAI-Code 1.1 Flash placement considers NVIDIA and Microsoft coding evaluations. Older OpenAI families follow official model guidance. Remaining entries retain the earlier local snapshot and family ordering, so close cross-family positions are estimates. Provider IDs stay separate. New IDs appear first; known models without comparable strength data appear after ranked coding models. Sources: https://www.vals.ai/benchmarks/terminal-bench-4 , https://cognition.com/blog/swe-2-flash , https://cognition.com/blog/swe-1-7 , https://research.nvidia.com/labs/nemotron/Nemotron-3.5-Super-and-Lightning/ , https://microsoft.ai/news/mai-code-1-1-flash-br-better-faster-at-a-quarter-of-the-cost/ , https://developers.openai.com/api/docs/models/all , https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties . No ranking API is called at runtime. gemini-4-neon, gpt-6.2-astra, gpt-6.2-sol and gemini-4-hydrogen were placed from the BenchLM leaderboard (2026-11-23), https://benchlm.ai/ , relative to their neighbours. mai-code-2 is placed above its predecessor and hermes-3-llama-3.1-8b next to its Llama base; no public scores (2026-11-23).",
   "coding_order": [
     "claude-fable-5.2",
+    "gemini-4-neon",
+    "gpt-6.2-astra",
     "claude-opus-5.5",
     "claude-sonnet-5.5",
     "kimi-k3.1-pro",
@@ -9,6 +11,8 @@
     "gpt-6-astra",
     "claude-fable-5.1",
     "gemini-4-argon",
+    "gemini-4-hydrogen",
+    "gpt-6.2-sol",
     "gpt-6.1-sol",
     "claude-opus-5",
     "gpt-6.1-terra",
@@ -91,6 +95,8 @@
     "ling-3.0-flash",
     "gpt-5.1",
     "gemini-3.5-flash-lite",
+    "mai-code-2",
+    "mai-code-2-flash",
     "mai-code-1.1-flash",
     "nemotron-3.5-super",
     "nemotron-3-ultra-550b-a55b",
@@ -164,6 +170,7 @@
     "lfm-2.5-2.6b",
     "gemma-3-12b-it",
     "llama-3.1-8b-instruct",
+    "hermes-3-llama-3.1-8b",
     "ministral-3b-2512",
     "gemma-3-4b-it",
     "gpt-3.5-turbo"
@@ -194,7 +201,9 @@
     "qwen3-0.6b",
     "felo-chat",
     "hy3",
-    "sonar-pro"
+    "sonar-pro",
+    "big-pickle",
+    "pepper-1"
   ],
   "aliases": {
     "claude-5-fable": "claude-fable-5",

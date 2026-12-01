@@ -40,6 +40,14 @@ for_window [instance=windsurf] sticky enable
 font pango:Source Code Pro 13
 floating_modifier $mod
 bindsym $mod+Return exec __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia kitty
+# push-to-talk (hold) + speak replies toggle
+bindsym $mod+period exec --no-startup-id ~/.claude/voice/ptt.sh start
+bindsym --release $mod+period exec --no-startup-id ~/.claude/voice/ptt.sh stop
+bindsym $mod+Shift+period exec --no-startup-id ~/.claude/voice/loop.sh toggle
+for_window [title="Claude Voice"] floating enable, border pixel 0, sticky enable
+no_focus [title="Claude Voice"]
+for_window [title="Claude Voice Text"] floating enable, border pixel 0, sticky enable, move position 1436 88
+no_focus [title="Claude Voice Text"]
 bindsym $mod+T exec ~/bin/clipOCRclip
 bindsym $mod+g exec brave #--use-gl=desktop
 bindsym $mod+n exec thunar

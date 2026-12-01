@@ -230,8 +230,17 @@ if [ -n "$VIM_MODE" ] && [ "$VIM_MODE" != "null" ]; then
     esac
 fi
 
-# ── Build Line 2: Context + Cost + Duration + Turns + Tasks ──────
+# ── Build Line 2: Voice + Context + Cost + Duration + Turns + Tasks ──
 LINE2=""
+
+# Voice indicators (PTT recorder / spoken reply)
+if [ -f "$HOME/.local/share/claude-voice/loop.pid" ] && kill -0 "$(cat "$HOME/.local/share/claude-voice/loop.pid" 2>/dev/null)" 2>/dev/null; then
+    LINE2+="${C_PURPLE}${BOLD}󰍬 LIVE${RST}  "
+elif [ -f "$HOME/.local/share/claude-voice/rec.pid" ] && kill -0 "$(cat "$HOME/.local/share/claude-voice/rec.pid" 2>/dev/null)" 2>/dev/null; then
+    LINE2+="${C_RED}${BOLD}󰍬 REC${RST}  "
+elif [ -f "$HOME/.claude/voice-speaking" ]; then
+    LINE2+="${C_CYAN}󰔊 SPEAK${RST}  "
+fi
 
 # Context bar
 CTX_INT=${CTX_USED%.*}  # strip decimal

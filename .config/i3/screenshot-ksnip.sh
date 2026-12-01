@@ -24,21 +24,17 @@ timestamp=$(date +%Y-%m-%d_%H-%M-%S)
 if [ "$1" == "-a" ]; then
     shot_type="active"
     f=~/Pictures/screenshots/${timestamp}_${shot_type}_${app_name}_${window_name}.png
-    ksnip -a -p "$f"
+    scrot -u "$f"
     msg="Active window screenshot saved"
 else
     shot_type="area"
     f=~/Pictures/screenshots/${timestamp}_${shot_type}_${app_name}_${window_name}.png
-    ksnip -r -p "$f"
+    scrot -s -f "$f"
     msg="Screenshot saved"
 fi
 
-# Poll up to 15 seconds waiting for the file to be created
-for i in {1..30}; do
-    if [ -f "$f" ]; then
-        xclip -selection clipboard -t image/png -i "$f"
-        notify-send "$msg" "$f"
-        break
-    fi
-    sleep 0.5
-done
+# scrot is synchronous; no file means selection was cancelled
+if [ -f "$f" ]; then
+    xclip -selection clipboard -t image/png -i "$f"
+    notify-send "$msg" "$f"
+fi
