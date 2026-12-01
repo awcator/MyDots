@@ -15,3 +15,7 @@ bin/wa
 bin/wa-mcp
 __pycache__/
 *.pyc
+
+# machine state
+.config/cmus/
+.netrwhist

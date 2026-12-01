@@ -1,4 +1,5 @@
-#!/home/awcator/.claude/mcp-servers/whatapp/kokoro-venv/bin/python
+#!/bin/sh
+''''exec "$(dirname "$(readlink -f "$0")")/kokoro-venv/bin/python" "$0" "$@" #'''
 """Local TTS drop-in that mimics the edge-tts CLI (wa-mcp TTS_BIN override).
 
 Usage: kokoro-tts --voice af_heart --text "hello" --write-media out.mp3

@@ -1,6 +1,6 @@
 #!/bin/sh
 set -e
-DATA_DIR="/run/media/awcator/Lindos/Strata-data"
+DATA_DIR="${STRATA_DATA_DIR:-/run/media/$USER/Lindos/Strata-data}"
 MODELS_DIR="$DATA_DIR/models/uncensored-ud-q4_k_xl"
 PACKS_DIR="$DATA_DIR/packs/uncensored-ud-q4_k_xl"
 

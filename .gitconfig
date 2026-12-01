@@ -1,6 +1,6 @@
 [core]
 	autocrlf = input
-	excludesfile = /home/awcator/.gitignore_global
+	excludesfile = ~/.gitignore_global
 	pager = delta
 [user]
 	name = Awcator
@@ -34,7 +34,7 @@
 [alias]
 	prdiff = diff master...HEAD
 [credential]
-	helper = /home/awcator/.git-credential-readonly
+	helper = !~/.git-credential-readonly
 	useHttpPath = true
 [credential "https://github.com/bullithulli/knmod.git"]
 	useHttpPath = true

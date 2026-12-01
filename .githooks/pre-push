@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # pre-push hook — block push if sensitive content is detected
-# Install: cp this to .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+# Install: git config core.hooksPath .githooks  (or: scripts/one_time_setup.sh enable_git_hooks)
 
 RED='\033[0;31m'
 NC='\033[0m'
@@ -32,13 +32,13 @@ while read local_ref local_sha remote_ref remote_sha; do
         continue
     fi
 
-    # Determine the range of commits being pushed
+    # New branch: diff from the parent of the oldest commit not on any remote
+    # (empty tree if that commit is a root); git diff against 000... would fail
+    # silently and scan nothing.
     if [[ "$remote_sha" == "0000000000000000000000000000000000000000" ]]; then
-        # New branch — check all commits not on remote
-        RANGE="$local_sha --not --remotes"
-    else
-        # Existing branch — only check new commits
-        RANGE="$remote_sha..$local_sha"
+        first=$(git rev-list --reverse "$local_sha" --not --remotes | head -1)
+        [[ -z "$first" ]] && continue
+        remote_sha=$(git rev-parse -q --verify "$first^" || git hash-object -t tree /dev/null)
     fi
 
     # Scan only the DIFF of unpushed commits (new lines only)

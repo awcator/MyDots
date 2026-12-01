@@ -7,7 +7,7 @@ set -uo pipefail
 
 PASS=0
 FAIL=0
-YAY_SCRIPT="/home/awcator/bin/yay"
+YAY_SCRIPT="$(dirname "$(readlink -f "$0")")/../bin/yay"
 
 RED='\033[1;31m'
 GRN='\033[1;32m'
@@ -49,7 +49,7 @@ run_test() {
     kill $PID 2>/dev/null
     wait $PID 2>/dev/null
     rm -rf "$TMPTEST"
-    cd /home/awcator
+    cd "$HOME"
 
     if [ "$result" == "$expected" ]; then
         echo -e "  ${GRN}✓ PASS${RST} [$expected] $name"

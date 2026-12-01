@@ -79,6 +79,12 @@ protect_sensitive_files() {
     echo "Done protecting sensitive files."
 }
 
+# Use the repo's tracked hooks (.githooks/pre-push secret scan); hooksPath is
+# repo-local config, so a fresh clone needs this once.
+enable_git_hooks() {
+    git -C "$(dirname "$(readlink -f "$0")")/.." config core.hooksPath .githooks && echo "core.hooksPath = .githooks"
+}
+
 # =========================================================
 # Main execution logic
 

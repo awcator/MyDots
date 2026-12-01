@@ -8,7 +8,7 @@ export TMUX_TMPDIR=/var/tmp/tmux
 
 # --- PATH ---
 export PATH="${HOME}/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:${HOME}/Android/Sdk/platform-tools/:/usr/lib/jvm/default/bin/:/var/lib/snapd/snap/bin/:/opt/cuda/bin/:/usr/lib/emscripten/"
-export PATH="${PATH}:/usr/local/sbin:/opt/bin:/usr/bin/core_perl:/usr/games/bin:${HOME}/.local/bin/:${HOME}/go/bin/:~/.pyenv/versions/2.7.18/bin/"
+export PATH="${PATH}:/usr/local/sbin:/opt/bin:/usr/bin/core_perl:/usr/games/bin:${HOME}/.local/bin/:${HOME}/go/bin/:${HOME}/.pyenv/versions/2.7.18/bin/"
 export PATH="$HOME/.npm-global/bin:$PATH"
 export PATH="$PATH:${HOME}/.local/share/JetBrains/Toolbox/scripts"
 
@@ -98,7 +98,7 @@ export LD_PRELOAD=""
 export EDITOR="vim"
 export QWEN_STREAM_IDLE_TIMEOUT_MS=0
 export OLLAMA_NOPRUNE=true
-export OLLAMA_MODELS=/home/awcator/workbench/llm
+export OLLAMA_MODELS="$HOME/workbench/llm"
 export OLLAMA_FLASH_ATTENTION=1
 export OLLAMA_KEEP_ALIVE=-1
 export QWEN_STREAM_IDLE_TIMEOUT=0
@@ -115,11 +115,11 @@ alias curl="curl --user-agent 'noleak'"
 if [ -f ~/.bash_aliases ]; then
     . ~/.bash_aliases
 fi
-[ -r /usr/share/bash-completion/completions ] &&
-  . /usr/share/bash-completion/completions/*
+[ -r /usr/share/bash-completion/bash_completion ] &&
+  . /usr/share/bash-completion/bash_completion
 
 # --- Tool inits ---
-source /usr/share/nvm/init-nvm.sh
+[ -r /usr/share/nvm/init-nvm.sh ] && source /usr/share/nvm/init-nvm.sh
 eval "$(zoxide init bash --cmd cd)"
 
 export PYENV_ROOT="$HOME/.pyenv"
@@ -130,7 +130,7 @@ eval "$(pyenv init - bash)"
 [[ -f "$HOME/.otp_secrets" ]] && source "$HOME/.otp_secrets"
 
 # claudeload as a plain command — sources the script so its env vars persist here
-claudeload() { source "$HOME/Documents/MyDots/bin/claudeload" "$@"; }
+claudeload() { source "$HOME/bin/claudeload" "$@"; }
 
 # HSTR configuration (history size managed above - keep unlimited)
 alias hh=hstr
@@ -148,7 +148,7 @@ export PATH="${SONAR_SCANNER_HOME}/bin:${PATH}"
 
 
 # Added by Antigravity CLI installer
-export PATH="/home/awcator/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
 export PATH="$HOME/flutter/bin:$PATH"
 
 # >>> Claude Code Router CLI >>>
@@ -158,5 +158,5 @@ case ":$PATH:" in
   *) export PATH="$HOME/.claude-code-router/bin:$PATH" ;;
 esac
 
-source ~/.env
+[ -f ~/.env ] && source ~/.env
 bind -f ~/.inputrc

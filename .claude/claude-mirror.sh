@@ -70,7 +70,7 @@ fi
 
 exec 9>&-
 
-# Build PS1-style prompt: ┌─[awcator@awcatorzbook]─[~/path]
+# Build PS1-style prompt: ┌─[user@host]─[~/path]
 # └──╼ $ command
 {
     # Auto-scroll marker for long outputs
@@ -78,7 +78,7 @@ exec 9>&-
 
     # PS1 line 1: ┌─[user@host]─[cwd]
     printf '\033[0;31m┌─\033[0m'
-    printf '[\033[0;39mawcator\033[01;33m@\033[01;96mawcatorzbook\033[0;31m]'
+    printf '[\033[0;39m%s\033[01;33m@\033[01;96m%s\033[0;31m]' "${USER:-$(id -un)}" "${HOSTNAME%%.*}"
     printf '─[\033[0;32m%s\033[0;31m]\033[0m\n' "$CWD_SHORT"
 
     # PS1 line 2: └──╼ $ command

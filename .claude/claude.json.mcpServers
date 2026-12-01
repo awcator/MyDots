@@ -3,17 +3,17 @@
     "type": "stdio",
     "command": "node",
     "args": [
-      "/home/awcator/.claude/mcp-servers/web-search/index.js"
+      "@HOME@/.claude/mcp-servers/web-search/index.js"
     ],
     "env": {}
   },
   "whatsapp": {
     "type": "stdio",
-    "command": "/home/awcator/.claude/mcp-servers/whatapp/mcp/wa-mcp",
+    "command": "@HOME@/.claude/mcp-servers/whatapp/mcp/wa-mcp",
     "args": [],
     "env": {
-      "WA_BIN": "/home/awcator/.claude/mcp-servers/whatapp/wa",
-      "TTS_BIN": "/home/awcator/.claude/mcp-servers/whatapp/chatterbox-tts",
+      "WA_BIN": "@HOME@/.claude/mcp-servers/whatapp/wa",
+      "TTS_BIN": "@HOME@/.claude/mcp-servers/whatapp/chatterbox-tts",
       "TTS_VOICE": "nova"
     }
   },
@@ -21,7 +21,7 @@
     "type": "stdio",
     "command": "python3",
     "args": [
-      "/home/awcator/claudeshell/daemon.py"
+      "@HOME@/claudeshell/daemon.py"
     ],
     "env": {}
   },

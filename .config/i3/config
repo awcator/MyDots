@@ -51,7 +51,7 @@ no_focus [title="Claude Voice Text"]
 bindsym $mod+T exec ~/bin/clipOCRclip
 bindsym $mod+g exec brave #--use-gl=desktop
 bindsym $mod+n exec thunar
-bindsym mod1+d exec /home/Awcator/.config/i3/tooglePolybar
+bindsym mod1+d exec ~/.config/i3/tooglePolybar
 bindsym mod1+F4 kill
 bindsym $mod+shift+d exec "dmenu_run -nf '#BBBBBB' -nb '#222222' -sb '#285577' -sf '#EEEEEE' -fn 'monospace-10' -p 'dmenu >'"
 #bindsym $mod+d exec "rofi -show drun -theme 'sidetab'"
@@ -442,7 +442,7 @@ for_window [instance="copyq"] floating enable, sticky enable, border none, move 
 exec --no-startup-id i3-battery-popup  -n -I 2% -L 20% -v 30
 exec --no-startup-id pgrep -x dunst || dunst
 #exec_always --no-startup-id picom --backend xrender
-exec --no-startup-id /home/awcator/bin/bluetooth_autostopper.sh
+exec --no-startup-id ~/bin/bluetooth_autostopper.sh
 exec --no-startup-id ~/bin/micnotify.sh
 exec --no-startup-id pgrep -x blueman-applet || blueman-applet
 # Start spotify and whatsapp on workspace 2
@@ -465,7 +465,7 @@ bindsym XF86MonBrightnessUp exec --no-startup-id ~/.config/i3/osd.sh bright-up
 bindsym XF86MonBrightnessDown exec --no-startup-id ~/.config/i3/osd.sh bright-down
 
 # Touchpad controls
-#exec_always --no-startup-id /home/Awcator/.config/i3/toggletouchpad.sh # toggle touchpad
+#exec_always --no-startup-id ~/.config/i3/toggletouchpad.sh # toggle touchpad
 
 # Media player controls
 #bindsym XF86AudioPlay exec playerctl play
