@@ -197,7 +197,7 @@ git -C "$repo" ls-files -z | while IFS= read -r -d '' rel; do
     case "$rel" in
         .env|.env.*|.gitignore|.githooks/*|README.md|install.sh|nice.jpg|docs/*|scripts/*|strata/*)
             continue ;;
-        .claude/claude.json.mcpServers|.claude/mcp-servers/*) continue ;;
+        .claude/claude.json.mcpServers|.claude/mcp-servers/*|.codex/*) continue ;;
         etc/*) [[ $with_etc == true ]] && copy_etc "$rel" ;;
         *) link_home "$rel" ;;
     esac
@@ -205,6 +205,13 @@ done
 
 for server in "$repo"/.claude/mcp-servers/*; do
     [[ -d $server ]] && link_home "${server#"$repo"/}"
+done
+# Mirror Codex config paths; keep runtime state and bundled skills in ~/.codex.
+for config in AGENTS.md config.toml agents hooks.json hooks; do
+    link_home ".codex/$config"
+done
+for skill in "$repo"/.codex/skills/*; do
+    [[ -e $skill ]] && link_home "${skill#"$repo"/}"
 done
 link_home nice.jpg Pictures/nice.jpg
 merge_claude_mcp
