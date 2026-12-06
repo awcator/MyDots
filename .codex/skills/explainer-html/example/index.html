@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Explainer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{--bg:#0f1420;--panel:#171e2e;--panel2:#1e2739;--text:#e6e9ef;--muted:#9aa4b8;--accent:#5aa9ff;
+        --bad:#ff5d5d;--ok:#4cd28a;--warn:#ffb547;--info:#8f9bff;--line:#2b3550}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  header{display:flex;align-items:center;gap:12px;padding:10px 18px;background:linear-gradient(90deg,#1b2440,#24193a 55%,#14283a);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  header h1{font-size:16px;margin:0;flex:1}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#04121f;border-color:var(--accent);font-weight:600}
+  button:disabled{opacity:.35;cursor:default}
+  select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit;max-width:340px}
+  main{max-width:1150px;margin:0 auto;padding:18px}
+  .badges span{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;margin-right:6px;border:1px solid}
+  .HIGH,.CRITICAL{color:var(--bad);border-color:var(--bad)} .MEDIUM{color:var(--warn);border-color:var(--warn)}
+  .LOW{color:var(--ok);border-color:var(--ok)} .INFO{color:var(--info);border-color:var(--info)}
+  .verdict{color:#7ee2a2;border-color:#2c5a43} .verdict.PLAUSIBLE{color:var(--warn);border-color:#6a5222} .area{color:var(--accent);border-color:var(--line)}
+  h2{margin:8px 0 4px;font-size:26px;background:linear-gradient(90deg,#8fd0ff,#c7a6ff 60%,#ffb3d1);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .slidehead{border-left:6px solid var(--accent);padding:6px 0 6px 14px;border-radius:4px;background:linear-gradient(90deg,rgba(90,169,255,.10),transparent 60%)}
+  .slidehead.s-HIGH,.slidehead.s-CRITICAL{border-color:var(--bad);background:linear-gradient(90deg,rgba(255,93,93,.13),transparent 60%)}
+  .slidehead.s-MEDIUM{border-color:var(--warn);background:linear-gradient(90deg,rgba(255,181,71,.12),transparent 60%)}
+  .slidehead.s-LOW{border-color:var(--ok);background:linear-gradient(90deg,rgba(76,210,138,.12),transparent 60%)}
+  .slidehead.s-INFO{border-color:var(--info);background:linear-gradient(90deg,rgba(143,155,255,.12),transparent 60%)}
+  .card.c-what{border-left:4px solid var(--accent)} .card.c-what h3{color:#8fd0ff}
+  .card.c-vis{border-left:4px solid #c7a6ff} .card.c-vis h3{color:#c7a6ff}
+  .card.c-repro{border-left:4px solid var(--warn)} .card.c-repro h3{color:var(--warn)}
+  .card.c-impact{border-left:4px solid var(--bad)} .card.c-impact h3{color:#ff9b9b}
+  .card.c-fix{border-left:4px solid var(--ok)} .card.c-fix h3{color:var(--ok)}
+  .card.c-code{border-left:4px solid #6b7590}
+  .card.c-table{border-left:4px solid #4dd0e1} .card.c-table h3{color:#4dd0e1}
+  .card.c-intro{border-left:4px solid #c7a6ff;background:linear-gradient(135deg,#1a2136,#1d1830)}
+  .callout{margin:10px 0;padding:10px 14px;border-radius:10px;border:1px solid;display:flex;gap:10px;white-space:pre-line}
+  .callout.tip{border-color:#3d5a8a;background:#132036} .callout.warn{border-color:#6a5222;background:#2a2112}
+  .callout.danger{border-color:#7a2a2a;background:#2a1414} .callout.ok{border-color:#2c5a43;background:#11261b}
+  .callout .ce{font-size:18px;line-height:1.3}
+  table.cmp{width:100%;border-collapse:collapse;font-size:14px} table.cmp th{text-align:left;color:#4dd0e1;border-bottom:2px solid var(--line);padding:6px 8px}
+  table.cmp td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top} table.cmp tr:nth-child(even) td{background:#141b2a}
+  .file{font-family:ui-monospace,monospace;color:var(--muted);font-size:13px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0}
+  .card h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .analogy{font-style:italic;color:#ffe3a3;background:rgba(255,181,71,.08);border:1px dashed rgba(255,181,71,.35);border-radius:8px;padding:8px 12px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  ol{margin:0;padding-left:22px} li{margin:4px 0}
+  pre{margin:0;background:#0b0f18;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+  .d-add{color:#7ee2a2;background:#10331f;display:block} .d-del{color:#ff9b9b;background:#3a1616;display:block}
+  .d-hunk{color:#8fb8ff;display:block} .d-meta{color:var(--muted);display:block}
+  /* animation stage */
+  .stage{background:#0b0f18;border:1px solid var(--line);border-radius:12px;padding:8px}
+  svg{width:100%;display:block}
+  .caption{min-height:52px;margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--panel2);border-left:4px solid var(--accent)}
+  .caption.bad{border-left-color:var(--bad);background:#2a1a1f}
+  .caption.ok{border-left-color:var(--ok);background:#14281f}
+  .stepctl{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .stepctl .count{color:var(--muted);flex:1}
+  .hint{color:var(--muted);font-size:13px}
+  .toc a{color:var(--text);text-decoration:none} .toc a:hover{color:var(--accent)}
+  .toc table{width:100%;border-collapse:collapse} .toc td{padding:6px 8px;border-bottom:1px solid var(--line)} .toc tr:hover td{background:#1b2338}
+  .fade{animation:fade .35s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+  @media print{
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact;animation:none!important}
+    header,.stepctl{display:none!important}
+    main{max-width:none;padding:0}
+    .slide+.slide{break-before:page}
+    .card{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#5aa9ff"/></marker>
+  <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#ff5d5d"/></marker>
+  <marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#4cd28a"/></marker>
+</defs></svg>
+<header>
+  <h1 id="title"></h1>
+  <select id="jump" title="Jump to slide"></select>
+  <button id="prevF">◀ Prev</button>
+  <button id="next" class="primary" title="Next step, then next slide (→ or Space)">Next ▶</button>
+  <button id="nextF">Next ⏭</button>
+</header>
+<main id="app"></main>
+
+<script>
+const SLIDES = [
+ {
+  "id": "X1",
+  "title": "Refresh races token expiry",
+  "severity": "HIGH",
+  "verdict": "CONFIRMED",
+  "area": "Auth",
+  "file": "app/auth/refresh.go:42",
+  "plain": "The browser refreshes after the token has already expired, so one request fails.",
+  "analogy": "Renewing a parking ticket a minute after the warden walked past.",
+  "animation": {
+   "actors": [
+    "Browser",
+    "Portal",
+    "IdP"
+   ],
+   "steps": [
+    {
+     "from": "Browser",
+     "to": "Portal",
+     "label": "GET /data",
+     "note": "Normal call with a valid token."
+    },
+    {
+     "from": "Portal",
+     "to": "Portal",
+     "label": "token expired",
+     "bad": true,
+     "note": "Token died between ping and call."
+    },
+    {
+     "from": "Portal",
+     "to": "Browser",
+     "label": "401",
+     "bad": true
+    }
+   ]
+  },
+  "visuals": [
+   {
+    "type": "timeline",
+    "title": "When things happen",
+    "lanes": [
+     "Browser",
+     "Portal"
+    ],
+    "unit": "s",
+    "markers": [
+     {
+      "t": 300,
+      "label": "token expires"
+     }
+    ],
+    "events": [
+     {
+      "lane": "Portal",
+      "t": 0,
+      "dur": 300,
+      "label": "token valid"
+     },
+     {
+      "lane": "Browser",
+      "t": 290,
+      "label": "ping"
+     },
+     {
+      "lane": "Browser",
+      "t": 305,
+      "label": "GET /data",
+      "bad": true,
+      "note": "5 s too late."
+     }
+    ]
+   }
+  ],
+  "reproduce": [
+   "Set TTL to 300 s.",
+   "Ping at 290 s, call at 305 s."
+  ],
+  "impact": "One random 401 per session.",
+  "diff": "--- a/app/auth/refresh.go\n+++ b/app/auth/refresh.go\n@@ -42 +42 @@\n-if exp < now {\n+if exp < now+skew {",
+  "fix_explained": "Refresh a little early.",
+  "current_code": "if exp < now {\n\trefresh()\n}"
+ },
+ {
+  "id": "X2",
+  "title": "Login control flow",
+  "severity": "MEDIUM",
+  "area": "Auth",
+  "plain": "The login path has a branch that skips session creation.",
+  "visuals": [
+   {
+    "type": "flow",
+    "title": "Request path",
+    "nodes": [
+     {
+      "id": "req",
+      "label": "Request"
+     },
+     {
+      "id": "mw",
+      "label": "Middleware"
+     },
+     {
+      "id": "ok",
+      "label": "Handler"
+     },
+     {
+      "id": "skip",
+      "label": "No session",
+      "bad": true
+     }
+    ],
+    "edges": [
+     {
+      "from": "req",
+      "to": "mw"
+     },
+     {
+      "from": "mw",
+      "to": "ok",
+      "label": "cookie"
+     },
+     {
+      "from": "mw",
+      "to": "skip",
+      "label": "no cookie",
+      "bad": true
+     }
+    ],
+    "steps": [
+     [
+      "req"
+     ],
+     [
+      "mw",
+      "req->mw"
+     ],
+     [
+      "skip",
+      "mw->skip"
+     ]
+    ],
+    "notes": [
+     "Request arrives.",
+     "Middleware checks cookie.",
+     "No cookie: session never created."
+    ]
+   },
+   {
+    "type": "state",
+    "title": "Session lifecycle",
+    "states": [
+     {
+      "id": "new",
+      "label": "New"
+     },
+     {
+      "id": "active",
+      "label": "Active"
+     },
+     {
+      "id": "expired",
+      "label": "Expired",
+      "bad": true
+     }
+    ],
+    "transitions": [
+     {
+      "from": "new",
+      "to": "active",
+      "label": "login"
+     },
+     {
+      "from": "active",
+      "to": "active",
+      "label": "ping"
+     },
+     {
+      "from": "active",
+      "to": "expired",
+      "label": "TTL"
+     }
+    ],
+    "path": [
+     "new",
+     "active",
+     "active",
+     "expired"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "X3",
+  "title": "Refresh latency per pod",
+  "severity": "LOW",
+  "area": "Perf",
+  "plain": "pod-3 is slower than the 200 ms budget.",
+  "visuals": [
+   {
+    "type": "chart",
+    "chart": "bar",
+    "title": "p95 refresh latency",
+    "unit": "ms",
+    "bad_threshold": 200,
+    "labels": [
+     "pod-1",
+     "pod-2",
+     "pod-3"
+    ],
+    "series": [
+     {
+      "name": "p95",
+      "values": [
+       120,
+       150,
+       260
+      ]
+     }
+    ]
+   },
+   {
+    "type": "chart",
+    "chart": "line",
+    "title": "Latency over a day",
+    "unit": "ms",
+    "labels": [
+     "00h",
+     "06h",
+     "12h",
+     "18h"
+    ],
+    "series": [
+     {
+      "name": "pod-1",
+      "values": [
+       90,
+       110,
+       140,
+       100
+      ]
+     },
+     {
+      "name": "pod-3",
+      "values": [
+       150,
+       210,
+       260,
+       180
+      ]
+     }
+    ],
+    "bad_threshold": 200
+   }
+  ]
+ }
+];
+const META = {
+ "title": "Explainer skill demo",
+ "subtitle": "Every visual type in three slides",
+ "emoji": "🧪",
+ "intro": "A tiny made-up session-refresh story used to exercise the template.",
+ "kind": "review",
+ "sort": "none"
+};
+
+const KINDS = {
+  review:    {item:'finding', what:"🔎 What's wrong",  fix:'🛠️ Proposed small fix (not applied)', repro:'🧪 How to reproduce', impact:'💥 Impact: what people will see'},
+  explainer: {item:'slide',   what:'📘 What it is',    fix:'🛠️ Change',                          repro:'🧪 How to try it',    impact:'🎯 Why it matters'},
+  incident:  {item:'slide',   what:'🚨 What happened', fix:'🛠️ Fix',                             repro:'🧪 How to reproduce', impact:'💥 Impact'},
+};
+const K = KINDS[META.kind] || KINDS.review;
+const SEV_ORDER = {CRITICAL:-1, HIGH:0, MEDIUM:1, LOW:2, INFO:3};
+const SEV_COL = {CRITICAL:'#ff5d5d', HIGH:'#ff5d5d', MEDIUM:'#ffb547', LOW:'#4cd28a', INFO:'#8f9bff'};
+const SEV_EMO = {CRITICAL:'🚨', HIGH:'🔴', MEDIUM:'🟠', LOW:'🟢', INFO:'🔵'};
+const VER_EMO = {CONFIRMED:'✅', PLAUSIBLE:'🤔'};
+const VIS_EMO = {sequence:'🔁', timeline:'⏱️', flow:'🔀', chart:'📊', state:'🔄'};
+const CALL_EMO = {tip:'💡', warn:'⚠️', danger:'🛑', ok:'✅'};
+const PAL = ['#5aa9ff','#4cd28a','#ffb547','#8f9bff','#e88bff','#4dd0e1'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let slide = 0, vs = [];   // vs[i] = revealed steps of visual i on the current slide
+const app = document.getElementById('app');
+const jump = document.getElementById('jump');
+const $ = id => document.getElementById(id);
+
+// legacy `animation` = first visual of type "sequence"
+const visualsOf = s => s._v ||= [
+  ...(s.animation ? [{type:'sequence', title:'Animation: step through it', ...s.animation}] : []),
+  ...(s.visuals || [])];
+const totalsOf = s => visualsOf(s).map(v => R[v.type] ? R[v.type].n(v) : 0);
+
+function renderDiff(d){
+  if(!d) return '<span class="d-meta">(no code change — informational)</span>';
+  return d.split('\n').map(l => {
+    const cls = l.startsWith('+++')||l.startsWith('---') ? 'd-meta' : l.startsWith('@@') ? 'd-hunk'
+              : l.startsWith('+') ? 'd-add' : l.startsWith('-') ? 'd-del' : '';
+    return cls ? `<span class="${cls}">${esc(l)||' '}</span>` : esc(l) + '\n';
+  }).join('');
+}
+
+// ---------------- renderers: n(v) = step count, draw(v, upto) = {h, svg, cur:{note,bad}|null} ----------------
+const W = 1000;
+const niceStep = (range, target) => { const raw = (range || 1)/target, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  return [1,2,5,10].map(m => m*mag).find(x => x >= raw); };
+const fmt = n => String(+n.toFixed(3));
+const txt = (x, y, t, o = {}) => `<text x="${x}" y="${y}" fill="${o.fill||'#cfe3ff'}" font-size="${o.size||13}" text-anchor="${o.anchor||'middle'}"${o.bold?' font-weight="600"':''}>${esc(t)}</text>`;
+const pill = (x, y, w, h, label, bad, o = {}) => `<g opacity="${o.op ?? 1}"><rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="${o.rx ?? 10}"
+  fill="${bad?'#3a1616':o.ok?'#10331f':o.cur?'#13233d':'#1e2739'}" stroke="${bad?'#ff5d5d':o.ok?'#4cd28a':o.cur?'#5aa9ff':'#3a4766'}" stroke-width="${o.cur?2.5:1}"/>
+  ${txt(x, y+5, (bad?'⚠ ':o.ok?'✓ ':'') + label, {fill: bad?'#ffb3b3':o.ok?'#b4f0cc':'#e6e9ef', bold:true})}</g>`;
+const seqX = (actors, name) => { let i = actors.indexOf(name); if(i < 0) i = 0; return (i+0.5)*W/Math.max(actors.length,1); };
+
+const R = {
+  sequence: {
+    n: v => (v.steps||[]).length,
+    draw(v, upto){
+      const TOP = 70, ROW = 50, actors = v.actors || [], steps = v.steps || [];
+      const H = TOP + Math.max(steps.length,1)*ROW + 30, xOf = n => seqX(actors, n);
+      const boxW = Math.min(170, W/Math.max(actors.length,1) - 20);
+      let s = '';
+      actors.forEach(a => { const x = xOf(a);
+        s += `<line x1="${x}" y1="${TOP-12}" x2="${x}" y2="${H-10}" stroke="#2b3550" stroke-dasharray="4 5"/>
+              <rect x="${x-boxW/2}" y="10" width="${boxW}" height="40" rx="9" fill="#1e2739" stroke="#3a4766"/>
+              ${txt(x, 35, a, {fill:'#e6e9ef', size:15, bold:true})}`; });
+      for(let k=0; k<upto; k++){
+        const st = steps[k], y = TOP + k*ROW + 20, bad = !!st.bad, ok = !bad && !!st.ok, cur = k === upto-1;
+        const col = bad ? '#ff5d5d' : ok ? '#4cd28a' : '#5aa9ff', op = cur ? 1 : 0.55, x1 = xOf(st.from), x2 = xOf(st.to);
+        const lab = txt((x1+x2)/2, st.from === st.to ? y+4 : y-8, (bad?'⚠ ':ok?'✓ ':'') + (st.label ?? ''), {fill: bad?'#ffb3b3':ok?'#b4f0cc':'#cfe3ff'});
+        s += `<text x="14" y="${y+5}" fill="#6b7590" font-size="12">${k+1}</text>`;
+        if(st.from === st.to){
+          const w = Math.max(150, esc(st.label).length*7.2+20);
+          s += `<g opacity="${op}"><rect x="${x1-w/2}" y="${y-15}" width="${w}" height="28" rx="7" fill="${bad?'#3a1616':ok?'#10331f':'#13233d'}" stroke="${col}"/>${lab}</g>`;
+        } else {
+          const len = Math.abs(x2-x1);
+          s += `<g opacity="${op}"><line class="${cur?'cur':''}" x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${col}" stroke-width="${cur?3:2}"
+                  marker-end="url(#${bad?'ahb':ok?'aho':'ah'})" ${cur?`stroke-dasharray="${len}" stroke-dashoffset="${len}"`:''}/>${lab}
+                ${cur?`<circle class="pkt" cx="${x1}" cy="${y}" r="6" fill="${col}"/>`:''}</g>`;
+        }
+      }
+      const c = steps[upto-1];
+      return {h: H, svg: s, cur: c && {note: c.note || c.label, bad: c.bad, ok: c.ok}};
+    },
+    after(svg, v, upto){   // animate current arrow + packet
+      const cur = upto ? v.steps[upto-1] : null;
+      if(!cur || cur.from === cur.to) return;
+      const line = svg.querySelector('line.cur'), pkt = svg.querySelector('.pkt');
+      const x1 = seqX(v.actors||[], cur.from), x2 = seqX(v.actors||[], cur.to), t0 = performance.now(), D = 700;
+      const tick = now => { const p = Math.min(1,(now-t0)/D), e = p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+        if(!line.isConnected) return;
+        line.setAttribute('stroke-dashoffset', String(Math.abs(x2-x1)*(1-e)));
+        pkt.setAttribute('cx', String(x1+(x2-x1)*e));
+        if(p<1) requestAnimationFrame(tick); else pkt.remove(); };
+      requestAnimationFrame(tick);
+    }
+  },
+
+  timeline: {
+    n: v => (v.events||[]).length,
+    draw(v, upto){
+      const lanes = v.lanes || [], ev = v.events || [], mk = v.markers || [], unit = v.unit || '';
+      const ts = [0, ...ev.flatMap(e => [e.t, e.t + (e.dur||0)]), ...mk.map(m => m.t)].filter(Number.isFinite);
+      const t0 = Math.min(...ts), t1 = Math.max(...ts, t0 + 1);
+      const L = 150, top = 50, LH = 56, h = top + Math.max(lanes.length,1)*LH + 40;
+      const x = t => L + (t-t0)/(t1-t0)*(W-L-30), tk = niceStep(t1-t0, 10);
+      let s = '';
+      for(let t = Math.ceil(t0/tk)*tk; t <= t1 + 1e-9; t += tk)
+        s += `<line x1="${x(t)}" y1="${top}" x2="${x(t)}" y2="${h-30}" stroke="#1d2640"/>${txt(x(t), h-12, fmt(t)+unit, {fill:'#6b7590', size:11})}`;
+      lanes.forEach((ln, i) => { const y = top + i*LH + LH/2;
+        s += `<line x1="${L}" y1="${y}" x2="${W-30}" y2="${y}" stroke="#2b3550" stroke-dasharray="4 5"/>${txt(10, y+5, ln, {fill:'#e6e9ef', anchor:'start', bold:true})}`; });
+      mk.forEach(m => s += `<line x1="${x(m.t)}" y1="${top-18}" x2="${x(m.t)}" y2="${h-30}" stroke="#ffb547" stroke-dasharray="6 4"/>${txt(x(m.t), top-24, m.label, {fill:'#ffb547', size:12})}`);
+      ev.slice(0, upto).forEach((e, k) => {
+        const y = top + Math.max(0, lanes.indexOf(e.lane))*LH + LH/2, cur = k === upto-1, bad = !!e.bad, ok = !bad && !!e.ok;
+        const col = bad ? '#ff5d5d' : ok ? '#4cd28a' : '#5aa9ff', op = cur ? 1 : 0.55, mid = e.dur > 0 ? x(e.t + e.dur/2) : x(e.t);
+        s += `<g opacity="${op}" class="${cur?'fade':''}">` + (e.dur > 0
+          ? `<rect x="${x(e.t)}" y="${y-9}" width="${Math.max(3, x(e.t+e.dur)-x(e.t))}" height="18" rx="5" fill="${bad?'#3a1616':ok?'#10331f':'#13233d'}" stroke="${col}" stroke-width="${cur?2.5:1.5}"/>`
+          : `<circle cx="${x(e.t)}" cy="${y}" r="${cur?8:6}" fill="${col}"/>`)
+          + txt(mid, k%2 ? y+26 : y-14, (bad?'⚠ ':ok?'✓ ':'') + e.label, {fill: bad?'#ffb3b3':ok?'#b4f0cc':'#cfe3ff', size:12}) + '</g>';
+      });
+      const c = ev[upto-1];
+      return {h, svg: s, cur: c && {note: c.note || `${c.label} (t=${fmt(c.t)}${unit}${c.dur?`, ${fmt(c.dur)}${unit} long`:''})`, bad: c.bad, ok: c.ok}};
+    }
+  },
+
+  flow: {
+    prep(v){
+      if(v._p) return v._p;
+      const nodes = v.nodes || [], edges = v.edges || [], ids = nodes.map(n => n.id);
+      const eid = e => e.id || `${e.from}->${e.to}`, layer = {};
+      const hasIn = new Set(edges.map(e => e.to));
+      let roots = ids.filter(id => !hasIn.has(id)); if(!roots.length && ids.length) roots = [ids[0]];
+      const q = [...roots]; roots.forEach(r => layer[r] = 0);
+      while(q.length){ const u = q.shift();      // BFS layering from roots
+        edges.forEach(e => { if(e.from === u && ids.includes(e.to) && layer[e.to] === undefined){ layer[e.to] = layer[u] + 1; q.push(e.to); } }); }
+      ids.forEach(id => layer[id] ??= 0);
+      const cols = []; ids.forEach(id => (cols[layer[id]] ||= []).push(id));
+      const colW = W/Math.max(cols.length,1), bw = Math.min(170, colW - 40), RH = 76, pos = {};
+      cols.forEach((c, l) => c.forEach((id, r) => pos[id] = {x: (l+.5)*colW, y: 30 + (r+.5)*RH, l}));
+      const h = Math.max(1, ...cols.map(c => c.length))*RH + 90;
+      const order = cols.flat(), node = id => nodes.find(n => n.id === id) || {};
+      const steps = v.steps ? v.steps.map(st => Array.isArray(st) ? {ids: st} : st)
+        : order.map((id, k) => ({ids: [id, ...edges.filter(e => (e.to === id && order.indexOf(e.from) <= k) || (e.from === id && order.indexOf(e.to) < k)).map(eid)],
+                                 note: node(id).note || node(id).label}));
+      return v._p = {nodes, edges, eid, pos, bw, h, steps, node};
+    },
+    n: v => R.flow.prep(v).steps.length,
+    draw(v, upto){
+      const {nodes, edges, eid, pos, bw, h, steps, node} = R.flow.prep(v);
+      const seen = new Set(steps.slice(0, upto).flatMap(s => s.ids || [])), cur = new Set(upto ? steps[upto-1].ids || [] : []);
+      const op = id => cur.has(id) ? 1 : seen.has(id) ? 0.6 : 0.18;
+      let s = '';
+      edges.forEach(e => {
+        const a = pos[e.from], b = pos[e.to]; if(!a || !b) return;
+        const id = eid(e), bad = !!e.bad, ok = !bad && !!e.ok, col = bad ? '#ff5d5d' : ok ? '#4cd28a' : '#5aa9ff';
+        let d, lx, ly;
+        if(b.l > a.l){ d = `M${a.x+bw/2},${a.y} L${b.x-bw/2-4},${b.y}`; lx = (a.x+b.x)/2; ly = (a.y+b.y)/2 - 8; }
+        else { const cy = Math.max(a.y, b.y) + 60; d = `M${a.x},${a.y+22} Q${(a.x+b.x)/2},${cy} ${b.x},${b.y+26}`; lx = (a.x+b.x)/2; ly = cy - 22; }
+        s += `<g opacity="${op(id)}"><path d="${d}" fill="none" stroke="${col}" stroke-width="${cur.has(id)?3:1.8}" marker-end="url(#${bad?'ahb':ok?'aho':'ah'})"/>
+              ${e.label ? txt(lx, ly, e.label, {fill: bad?'#ffb3b3':ok?'#b4f0cc':'#cfe3ff', size:12}) : ''}</g>`;
+      });
+      nodes.forEach(n => { const p = pos[n.id]; s += pill(p.x, p.y, bw, 44, n.label ?? n.id, n.bad, {op: op(n.id), cur: cur.has(n.id), ok: n.ok}); });
+      const c = steps[upto-1], items = c ? (c.ids || []).map(id => node(id)) : [];
+      return {h, svg: s, cur: c && {note: c.note || v.notes?.[upto-1] || items.map(n => n.label).filter(Boolean).join(', ') || (c.ids||[]).join(', '),
+                                    bad: items.some(n => n.bad) || edges.some(e => cur.has(eid(e)) && e.bad),
+                                    ok: items.some(n => n.ok) || edges.some(e => cur.has(eid(e)) && e.ok)}};
+    }
+  },
+
+  chart: {
+    n: v => (v.labels||[]).length,
+    draw(v, upto){
+      const labels = v.labels || [], series = v.series || [], thr = v.bad_threshold, unit = v.unit || '';
+      const over = val => thr != null && val > thr;
+      const all = series.flatMap(s => s.values || []).filter(Number.isFinite);
+      const tk = niceStep(Math.max(0, ...all, thr ?? 0) || 1, 5), ymax = Math.ceil((Math.max(0, ...all, thr ?? 0) || 1)/tk)*tk;
+      const L = 70, T = 50, B = 50, h = 340, ph = h-T-B, pw = W-L-20, cw = pw/Math.max(labels.length,1);
+      const y = val => T + ph*(1 - val/ymax), cx = i => L + (i+.5)*cw;   // ponytail: assumes values >= 0
+      let s = '';
+      for(let t = 0; t <= ymax + 1e-9; t += tk)
+        s += `<line x1="${L}" y1="${y(t)}" x2="${W-20}" y2="${y(t)}" stroke="${t?'#1d2640':'#3a4766'}"/>${txt(L-8, y(t)+4, fmt(t)+unit, {fill:'#6b7590', size:11, anchor:'end'})}`;
+      series.forEach((se, si) => s += `<rect x="${L + si*150}" y="14" width="12" height="12" rx="3" fill="${PAL[si%PAL.length]}"/>${txt(L + si*150 + 18, 25, se.name, {anchor:'start', size:12})}`);
+      if(thr != null) s += `<line x1="${L}" y1="${y(thr)}" x2="${W-20}" y2="${y(thr)}" stroke="#ff5d5d" stroke-dasharray="6 4"/>${txt(W-22, y(thr)-6, `limit ${fmt(thr)}${unit}`, {fill:'#ff5d5d', size:11, anchor:'end'})}`;
+      labels.forEach((lb, i) => s += txt(cx(i), h-B+20, lb, {fill: i < upto ? '#e6e9ef' : '#3a4766', size:12}));
+      const bwid = cw*0.7/Math.max(series.length,1);
+      series.forEach((se, si) => {
+        const vals = (se.values || []).slice(0, upto), col = PAL[si%PAL.length];
+        if(v.chart === 'line'){
+          s += `<polyline fill="none" stroke="${col}" stroke-width="2.5" points="${vals.map((val, i) => `${cx(i)},${y(val)}`).join(' ')}"/>`;
+          vals.forEach((val, i) => s += `<circle cx="${cx(i)}" cy="${y(val)}" r="${i===upto-1?7:5}" fill="${over(val)?'#ff5d5d':col}"/>`
+            + (i === upto-1 ? txt(cx(i), y(val)-12, fmt(val)+unit, {size:12}) : ''));
+        } else vals.forEach((val, i) => { const x = cx(i) - cw*0.35 + si*bwid;
+          s += `<rect class="${i===upto-1?'fade':''}" x="${x+2}" y="${y(val)}" width="${Math.max(2,bwid-4)}" height="${y(0)-y(val)}" rx="3"
+                  fill="${over(val)?'#ff5d5d':(v.colors?.[i] || col)}" opacity="${i===upto-1?1:.7}"/>`
+            + (i === upto-1 ? txt(x + bwid/2, y(val)-6, fmt(val)+unit, {size:12}) : ''); });
+      });
+      const k = upto-1;
+      return {h, svg: s, cur: upto ? {note: v.notes?.[k] || `${labels[k]}: ` + series.map(se => `${se.name} ${fmt(se.values?.[k] ?? 0)}${unit}`).join(', '),
+                                      bad: series.some(se => over(se.values?.[k]))} : null};
+    }
+  },
+
+  state: {
+    n: v => (v.path||[]).length,
+    draw(v, upto){
+      const st = v.states || [], tr = v.transitions || [], path = v.path || [], N = st.length, bw = 150, bh = 44;
+      const ring = N > 4, h = ring ? 470 : 230, pos = {};
+      st.forEach((x, i) => pos[x.id] = ring
+        ? {x: W/2 + 380*Math.cos(2*Math.PI*i/N - Math.PI/2), y: 235 + 175*Math.sin(2*Math.PI*i/N - Math.PI/2)}
+        : {x: (i+.5)*W/Math.max(N,1), y: 120});
+      const walked = new Set(), visited = new Set(path.slice(0, upto));
+      for(let k = 1; k < upto; k++) walked.add(path[k-1] + '|' + path[k]);
+      const curT = upto > 1 ? path[upto-2] + '|' + path[upto-1] : null, curS = path[upto-1];
+      const edge = (a, b, f) => {   // point on box a's border toward f
+        const dx = f.x - a.x, dy = f.y - a.y, t = Math.min(dx ? (bw/2)/Math.abs(dx) : 1e9, dy ? (bh/2)/Math.abs(dy) : 1e9);
+        return {x: a.x + dx*t, y: a.y + dy*t}; };
+      let s = '';
+      tr.forEach(t => {
+        const a = pos[t.from], b = pos[t.to]; if(!a || !b) return;
+        const key = t.from + '|' + t.to, on = walked.has(key), isCur = key === curT;
+        const bad = !!(st.find(x => x.id === t.to) || {}).bad && on, col = bad ? '#ff5d5d' : on ? '#5aa9ff' : '#3a4766';
+        let d, lx, ly;
+        if(a === b){ d = `M${a.x-20},${a.y-bh/2} C${a.x-50},${a.y-95} ${a.x+50},${a.y-95} ${a.x+20},${a.y-bh/2-3}`; lx = a.x; ly = a.y - 80; }
+        else { const mx = (a.x+b.x)/2, my = (a.y+b.y)/2, dx = b.x-a.x, dy = b.y-a.y, len = Math.hypot(dx, dy) || 1;
+          const c = {x: mx - dy/len*len*0.18, y: my + dx/len*len*0.18}, p = edge(a, b, c), q = edge(b, a, c);
+          d = `M${p.x},${p.y} Q${c.x},${c.y} ${q.x},${q.y}`; lx = (p.x + 2*c.x + q.x)/4; ly = (p.y + 2*c.y + q.y)/4 - 6; }
+        s += `<g opacity="${isCur ? 1 : on ? .75 : .45}"><path d="${d}" fill="none" stroke="${col}" stroke-width="${isCur?3:1.6}" marker-end="url(#${bad?'ahb':'ah'})"/>
+              ${t.label ? txt(lx, ly, t.label, {fill: on ? '#cfe3ff' : '#6b7590', size:12}) : ''}</g>`;
+      });
+      st.forEach(x => { const p = pos[x.id];
+        s += pill(p.x, p.y, bw, bh, x.label ?? x.id, x.bad && visited.has(x.id), {rx: 22, ok: x.ok && visited.has(x.id), cur: x.id === curS, op: x.id === curS ? 1 : visited.has(x.id) ? .8 : .45}); });
+      const S = st.find(x => x.id === curS) || {}, T = curT && tr.find(t => t.from + '|' + t.to === curT);
+      return {h, svg: s, cur: upto ? {note: v.notes?.[upto-1] || S.note || (T ? `${path[upto-2]} → ${S.label ?? curS}${T.label ? ': ' + T.label : ''}` : `Start in ${S.label ?? curS}`),
+                                      bad: S.bad, ok: S.ok} : null};
+    }
+  },
+};
+
+// ---------------- slides ----------------
+function overviewHTML(){
+  const sevs = [...new Set(SLIDES.map(f => f.severity).filter(Boolean))].sort((a,b) => (SEV_ORDER[a]??9) - (SEV_ORDER[b]??9));
+  const chart = sevs.length ? R.chart.draw({labels: sevs, colors: sevs.map(x => SEV_COL[x]), series: [{name: 'count', values: sevs.map(x => SLIDES.filter(f => f.severity === x).length)}]}, sevs.length) : null;
+  const rows = SLIDES.map((f,i) => `<tr><td>${f.severity ? `<span class="badges"><span class="${esc(f.severity)}">${SEV_EMO[f.severity]||''} ${esc(f.severity)}</span></span>` : ''}</td>
+    <td><a href="#${i+1}" data-go="${i+1}">${f.emoji ? esc(f.emoji) + ' ' : ''}<b>${esc(f.id)}</b> · ${esc(f.title)}</a></td><td class="hint">${esc(f.area)}</td><td class="hint">${f.verdict ? (VER_EMO[f.verdict]||'') + ' ' + esc(f.verdict) : ''}</td></tr>`).join('');
+  return `<div class="fade">
+    <h2>${esc(META.emoji || '🧭')} ${esc(META.subtitle || 'What this is')}</h2>
+    <div class="card c-intro">${META.intro ? String(META.intro).split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join('') : ''}
+      Each ${K.item} gets its own slide with:
+      <ol><li><b>${esc(K.what)}</b>, in plain English, with an everyday analogy</li>
+      <li><b>Visuals</b> you step through: sequence diagrams, timelines, flows, charts, state machines.
+          <b style="color:var(--bad)">⚠ Red</b> marks where things go wrong, <b style="color:var(--ok)">✓ green</b> the good or fixed path.</li>
+      <li><b>${esc(K.repro)}</b>, step by step, and <b>${esc(K.impact)}</b></li>
+      <li><b>${esc(K.fix)}</b> as a diff, plus the current code</li></ol>
+      <p class="hint">Controls: <b>Next ▶</b> / → / Space plays the next step, then moves to the next ${K.item}.
+      ← goes back. Shift+←/→ skips a whole ${K.item}. Ctrl+P prints every slide fully revealed.</p>
+      ${SLIDES.some(f => f.verdict) ? `<p class="hint"><b>Verdict</b> — ✅ CONFIRMED: traced in the code and certain. 🤔 PLAUSIBLE: the code allows it, but it depends on timing or config.</p>` : ''}</div>
+    ${chart ? `<div class="card c-vis"><h3>📊 By severity</h3><div class="stage"><svg viewBox="0 0 ${W} ${chart.h}">${chart.svg}</svg></div></div>` : ''}
+    <div class="card toc c-what"><h3>🗂️ All ${K.item}s (${SLIDES.length})</h3><table>${rows}</table></div></div>`;
+}
+
+function slideHTML(f){
+  const vis = visualsOf(f).map((v, i) => `<div class="card c-vis" data-vi="${i}"><h3>${VIS_EMO[v.type]||'▶️'} ${esc(v.title || 'Step through it')}</h3>
+      <div class="stage"><svg></svg></div><div class="caption"></div>
+      ${R[v.type] ? `<div class="stepctl"><button data-a="prev">◀ step</button><span class="count"></span>
+        <button data-a="replay">↺ replay</button><button data-a="next" class="primary">step ▶</button></div>` : ''}</div>`).join('');
+  const repro = f.reproduce?.length ? `<div class="card c-repro"><h3>${esc(K.repro)}</h3><ol>${f.reproduce.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>` : '';
+  const impact = f.impact ? `<div class="card c-impact"><h3>${esc(K.impact)}</h3><div>${esc(f.impact)}</div></div>` : '';
+  const calls = (f.callouts || []).map(c => `<div class="callout ${esc(c.kind || 'tip')}"><span class="ce">${CALL_EMO[c.kind] || CALL_EMO.tip}</span><div>${esc(c.text)}</div></div>`).join('');
+  const tbl = f.table ? `<div class="card c-table"><h3>🧾 ${esc(f.table.title || 'Comparison')}</h3><table class="cmp">
+      <tr>${(f.table.head || []).map(h => `<th>${esc(h)}</th>`).join('')}</tr>
+      ${(f.table.rows || []).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>` : '';
+  return `<div class="fade">
+    <div class="slidehead s-${esc(f.severity || 'none')}">
+    <div class="badges">${f.severity ? `<span class="${esc(f.severity)}">${SEV_EMO[f.severity]||''} ${esc(f.severity)}</span>` : ''}${f.verdict ? `<span class="verdict ${esc(f.verdict)}">${VER_EMO[f.verdict]||''} ${esc(f.verdict)}</span>` : ''}${f.area ? `<span class="area">📍 ${esc(f.area)}</span>` : ''}</div>
+    <h2>${f.emoji ? esc(f.emoji) + ' ' : ''}${f.id ? esc(f.id) + ' · ' : ''}${esc(f.title)}</h2>
+    ${f.file ? `<div class="file">📄 ${esc(f.file)}</div>` : ''}</div>
+    ${f.plain || f.analogy || calls ? `<div class="card c-what"><h3>${esc(K.what)}</h3><div>${esc(f.plain)}</div>
+      ${f.analogy ? `<p class="analogy">💡 ${esc(f.analogy)}</p>` : ''}${calls}</div>` : ''}
+    ${vis}
+    ${tbl}
+    ${repro && impact ? `<div class="grid">${repro}${impact}</div>` : repro + impact}
+    ${f.diff || f.fix_explained ? `<div class="card c-fix"><h3>${esc(K.fix)}</h3>${f.diff ? `<pre>${renderDiff(f.diff)}</pre>` : ''}
+      ${f.fix_explained ? `<p>${esc(f.fix_explained)}</p>` : ''}</div>` : ''}
+    ${f.current_code ? `<div class="card c-code"><h3>📄 Current code</h3><pre>${esc(f.current_code)}</pre></div>` : ''}
+  </div>`;
+}
+
+function drawVisual(root, f, i, upto, animate){
+  const v = visualsOf(f)[i], card = root.querySelector(`[data-vi="${i}"]`), r = R[v.type];
+  const cap = card.querySelector('.caption');
+  if(!r){ cap.textContent = `Unknown visual type "${v.type}"`; return; }
+  const total = r.n(v), out = r.draw(v, upto), svg = card.querySelector('svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${out.h}`); svg.innerHTML = out.svg;
+  if(animate && r.after) r.after(svg, v, upto);
+  cap.className = 'caption fade' + (out.cur?.bad ? ' bad' : out.cur?.ok ? ' ok' : '');
+  cap.innerHTML = out.cur ? `<b>${out.cur.bad ? '⚠️' : out.cur.ok ? '✅' : '👉'} Step ${upto}:</b> ${esc(out.cur.note)}` : `▶️ Press <b>Next ▶</b> (or →) to play the story one step at a time.`;
+  card.querySelector('.count').textContent = `step ${upto} / ${total}`;
+  card.querySelector('[data-a=prev]').disabled = upto === 0;
+  card.querySelector('[data-a=next]').disabled = upto >= total;
+}
+
+function updateNav(){
+  const t = slide ? totalsOf(SLIDES[slide-1]) : [];
+  $('prevF').disabled = slide === 0;
+  $('nextF').disabled = slide === SLIDES.length;
+  $('next').disabled = slide === SLIDES.length && vs.every((n, i) => n >= t[i]);
+}
+
+function go(sl, atEnd){
+  slide = Math.max(0, Math.min(SLIDES.length, sl));
+  const f = SLIDES[slide-1];
+  vs = f ? totalsOf(f).map(n => atEnd ? n : 0) : [];
+  app.innerHTML = f ? slideHTML(f) : overviewHTML();
+  if(f){
+    vs.forEach((n, i) => drawVisual(app, f, i, n, false));
+    app.querySelectorAll('[data-vi] [data-a]').forEach(b => b.onclick = () => {
+      const i = +b.closest('[data-vi]').dataset.vi;
+      setV(i, b.dataset.a === 'replay' ? 0 : vs[i] + (b.dataset.a === 'next' ? 1 : -1)); });
+  }
+  app.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); go(+a.dataset.go); });
+  jump.value = String(slide);
+  history.replaceState(null, '', '#' + slide);
+  window.scrollTo(0, 0);
+  updateNav();
+}
+function setV(i, val){
+  const f = SLIDES[slide-1], total = totalsOf(f)[i];
+  vs[i] = Math.max(0, Math.min(total, val));
+  drawVisual(app, f, i, vs[i], true);
+  updateNav();
+}
+function next(){
+  const t = slide ? totalsOf(SLIDES[slide-1]) : [], i = vs.findIndex((n, k) => n < t[k]);
+  if(i < 0) return go(slide + 1);
+  setV(i, vs[i] + 1);
+  app.querySelector(`[data-vi="${i}"]`).scrollIntoView({block: 'nearest', behavior: 'smooth'});
+}
+function prev(){
+  let i = vs.length - 1; while(i >= 0 && !vs[i]) i--;
+  if(i >= 0) setV(i, vs[i] - 1); else if(slide > 0) go(slide - 1, true);
+}
+
+$('next').onclick = next;
+$('nextF').onclick = () => go(slide + 1);
+$('prevF').onclick = () => go(slide - 1);
+jump.onchange = () => go(+jump.value);
+document.addEventListener('keydown', e => {
+  if(e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.key === 'ArrowRight' || e.key === ' '){ e.preventDefault(); e.shiftKey ? go(slide+1) : next(); }
+  if(e.key === 'ArrowLeft'){ e.preventDefault(); e.shiftKey ? go(slide-1) : prev(); }
+});
+// print: every slide, every step revealed; restore the interactive view afterwards
+addEventListener('beforeprint', () => {
+  app.innerHTML = `<section class="slide">${overviewHTML()}</section>` + SLIDES.map((f, k) => `<section class="slide" data-s="${k}">${slideHTML(f)}</section>`).join('');
+  app.querySelectorAll('[data-s]').forEach(sec => { const f = SLIDES[+sec.dataset.s]; totalsOf(f).forEach((n, i) => drawVisual(sec, f, i, n, false)); });
+});
+addEventListener('afterprint', () => { const v = vs.slice(); go(slide); v.forEach((n, i) => setV(i, n)); });
+
+if((META.sort || 'severity') === 'severity') SLIDES.sort((a,b) => (SEV_ORDER[a.severity]??9) - (SEV_ORDER[b.severity]??9));
+document.title = (META.title || 'Explainer') + ' — step-through explainer';
+$('title').textContent = `${META.emoji || '🧭'} ${META.title || 'Explainer'}`;
+$('prevF').textContent = `◀ Prev ${K.item}`; $('prevF').title = `Previous ${K.item} (Shift+←)`;
+$('nextF').textContent = `Next ${K.item} ⏭`; $('nextF').title = `Next ${K.item} (Shift+→)`;
+jump.title = `Jump to ${K.item}`;
+jump.innerHTML = '<option value="0">🧭 Overview</option>' +
+  SLIDES.map((f,i) => `<option value="${i+1}">${[SEV_EMO[f.severity] || f.emoji, f.id, f.title].filter(Boolean).map(esc).join(' · ')}</option>`).join('');
+go(+(location.hash.slice(1)) || 0);
+</script>
+</body>
+</html>

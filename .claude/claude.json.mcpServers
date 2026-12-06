@@ -1,10 +1,8 @@
 {
-  "web-search": {
+  "camofox": {
     "type": "stdio",
-    "command": "node",
-    "args": [
-      "@HOME@/.claude/mcp-servers/web-search/index.js"
-    ],
+    "command": "camofox-browser-mcp",
+    "args": [],
     "env": {}
   },
   "whatsapp": {
@@ -16,14 +14,6 @@
       "TTS_BIN": "@HOME@/.claude/mcp-servers/whatapp/chatterbox-tts",
       "TTS_VOICE": "nova"
     }
-  },
-  "claude-shell": {
-    "type": "stdio",
-    "command": "python3",
-    "args": [
-      "@HOME@/claudeshell/daemon.py"
-    ],
-    "env": {}
   },
   "sketchy": {
     "type": "stdio",
