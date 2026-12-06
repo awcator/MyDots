@@ -23,11 +23,11 @@
       "Read",
       "Glob",
       "Grep",
-      "WebFetch",
-      "mcp__web-search__web_search",
+      "mcp__camofox",
       "NotebookEdit",
       "Agent",
-      "Skill"
+      "Skill",
+      "WebFetch"
     ],
     "deny": [
       "WebSearch"
@@ -118,6 +118,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "WebFetch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "u=$(jq -r \".tool_input.url // \\\"\\\"\"); printf %s \"$u\" | grep -qiE \"^https?://(raw\\.githubusercontent\\.com|gist\\.githubusercontent\\.com|api\\.[^/]+|[^/]+/api/)|\\.(json|xml|txt|csv|md|rss|atom)([?#]|$)|/(rss|feed|atom)/?([?#]|$)\" && exit 0; echo \"BLOCKED: WebFetch is only for raw files/JSON APIs. Open $u in the camofox browser instead (ToolSearch \\\"camofox\\\" -> camofox_create_tab -> camofox_snapshot), and use camofox for all searches/pages.\" >&2; exit 2",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "Stop": [
@@ -184,7 +194,7 @@
       "autoCompactWindow": "auto"
     },
     "claude-opus-5-5": {
-      "autoCompactWindow": 100000
+      "autoCompactWindow": 500000
     },
     "claude-opus-4-6": {
       "effortLevel": "xhigh",

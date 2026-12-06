@@ -1,4 +1,5 @@
-model = "gpt-6-sol"
+web_search = "disabled"
+model = "gpt-6.1-sol"
 model_reasoning_effort = "high"
 approvals_reviewer = "user"
 approval_policy = "never"
@@ -37,3 +38,37 @@ resume_cwd = "session"
 [tui.model_availability_nux]
 gpt-6-astra = 1
 "gpt-6.1-sol" = 4
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 4
+
+# Imported from Claude Code ~/.claude.json; server commands and env retained.
+
+[mcp_servers."whatsapp"]
+command = "/home/awcator/bin/wa-mcp"
+args = []
+env = {"WA_BIN" = "/home/awcator/.claude/mcp-servers/whatapp/wa", "TTS_BIN" = "/home/awcator/.claude/mcp-servers/whatapp/chatterbox-tts", "TTS_VOICE" = "nova"}
+
+[mcp_servers."sketchy"]
+command = "npx"
+args = ["-y", "@ddkbs/sketchy"]
+
+[mcp_servers."chrome-devtools"]
+command = "npx"
+args = ["-y", "chrome-devtools-mcp@latest", "--browserUrl", "http://127.0.0.1:9222"]
+
+[mcp_servers."camofox"]
+command = "camofox-browser-mcp"
+args = []
+env = {"CAMOFOX_USER_ID" = "main"}
+
+[mcp_servers."blender"]
+command = "uvx"
+args = ["mcp-for-blender"]
+env = {"DISABLE_TELEMETRY" = "true"}
+
+# Imported from Claude home-project MCP configuration.
+[mcp_servers."playwright"]
+command = "npx"
+args = ["@playwright/mcp@latest"]
