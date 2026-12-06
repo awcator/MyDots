@@ -19,3 +19,7 @@ __pycache__/
 # machine state
 .config/cmus/
 .netrwhist
+
+# Keep portable Codex configuration despite the machine's global ignore rules.
+!.codex/
+!.codex/**
