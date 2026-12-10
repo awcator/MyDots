@@ -16,6 +16,9 @@ On the repo's original host, the installer asks separately before copying
 machine-specific `etc/` files to `/etc` with sudo. On another host, it skips
 them unless you pass `--with-etc`. Review disk and boot settings first. The
 tracked Claude MCP settings are merged into `~/.claude.json` using `jq`.
+The repo's `.codex/` configuration is linked to matching paths under
+`~/.codex/`, including agents, hooks, and individual skills. Runtime state
+and bundled system skills stay in place.
 
 Use `./install.sh --dry-run` to preview changes. Noninteractive runs use the
 default answers: back up conflicts and skip `/etc`. A fresh clone still

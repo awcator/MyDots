@@ -39,7 +39,9 @@ for_window [class="teams-for-linux" urgent="latest"] focus
 for_window [instance=windsurf] sticky enable
 font pango:Source Code Pro 13
 floating_modifier $mod
-bindsym $mod+Return exec __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia kitty
+# No NVIDIA GLX env for kitty: libGLX_nvidia pins the process (and every child) to CPUs 0-15
+# (sched_setaffinity, measured 2026-12-09). Mesa renders kitty fine on the iGPU/PRIME.
+bindsym $mod+Return exec kitty
 # push-to-talk (hold) + speak replies toggle
 bindsym $mod+period exec --no-startup-id ~/.claude/voice/ptt.sh start
 bindsym --release $mod+period exec --no-startup-id ~/.claude/voice/ptt.sh stop
@@ -554,7 +556,7 @@ bindsym $mod+Shift+minus move scratchpad
 
 # Dropdown terminal (quake-style)
 for_window [instance="dropdown_term"] floating enable, resize set 1200 700, move position center, move scratchpad
-exec --no-startup-id __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia kitty --name dropdown_term
+exec --no-startup-id kitty --name dropdown_term
 bindsym $mod+grave [instance="dropdown_term"] scratchpad show, move position center
 
 # ┌──────────────────────────────────────────────────┐
@@ -576,3 +578,8 @@ focus_wrapping no
 mouse_warping none
 for_window [all] title_window_icon padding 3px
 exec_always --no-startup-id pkill -xf '[^ ]*python3 [^ ]*camofox-group[.]py'; ~/.config/i3/camofox-group.py
+
+# dunst: clear one / clear all / bring back last
+bindsym Ctrl+space exec --no-startup-id dunstctl close
+bindsym Ctrl+Shift+space exec --no-startup-id dunstctl close-all
+bindsym Ctrl+grave exec --no-startup-id dunstctl history-pop

@@ -142,15 +142,20 @@ def move_selection(pages, positions, selected_idx, key, total_items):
     return next(index for row in pages[target_page] for index in row
                 if isinstance(index, int))
 
+def filter_items(items, filter_text, model_mode=False):
+    tokens = filter_text.casefold().split()
+    if not tokens:
+        return items
+    visible = []
+    for m in items:
+        haystack = " ".join((m[0], m[1], m[4] if model_mode else "")).casefold()
+        if all(tok in haystack for tok in tokens):
+            visible.append(m)
+    return visible
+
 def render_ui(items, selected_idx, filter_text, heading_title, model_mode=False):
     tw, th = get_termsize()
-
-    if filter_text:
-        query = filter_text.casefold()
-        visible = [m for m in items if any(query in field.casefold()
-                   for field in (m[0], m[1], m[4] if model_mode else ""))]
-    else:
-        visible = items
+    visible = filter_items(items, filter_text, model_mode)
 
     total_vis = len(visible)
     selected_idx = max(0, min(selected_idx, total_vis - 1))
