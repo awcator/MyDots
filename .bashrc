@@ -1,5 +1,12 @@
 # ~/.bashrc — interactive shell config
 
+# --- NVIDIA on demand ---
+# Prefix an app to render it on the dGPU for that launch only. No prefix = iGPU, all CPUs.
+# Caveat: libGLX_nvidia also pins that process tree to CPUs 0-15, and its VRAM comes out of
+# Strata's expert cache. Keep it off terminals/i3 startup (see memory kitty-nvidia-glx-cpu-pin).
+alias nvrun='__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia'
+alias brave-gpu='__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia brave'
+
 # If not running interactively, don't do anything
 [[ $- != *i* ]] && return
 

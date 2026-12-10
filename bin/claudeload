@@ -2,7 +2,7 @@
 # claudeload — switch Claude Code backend in current shell
 # Usage: source /path/to/MyDots/bin/claudeload <profile> [model]
 #
-# Backends: omniroute | strata | codexproxy | copilot | junie | devin |
+# Backends: mux | omniroute | strata | codexproxy | copilot | junie | devin |
 #           deepseek | antigravity
 # Proxies run foreground in tmux session 'proxies' (spawned only if port is down).
 # Local proxy checkouts default to siblings of this repo; override their paths
@@ -26,13 +26,14 @@ source "$_CLD_ROOT/bin/claudeload.d/common.sh"
 _cl_dispatch() {
   local profile="${1:-}" model="${2:-}"
   if [[ -z "$profile" || "$profile" == menu || "$profile" == m ]]; then
-    profile="$(_cl_pick "Choose Claude Code backend" $'omniroute\tOmniRoute Server\nstrata\tStrata local Qwen Coder\npolystrata\tPolyStrata local Inkling-2-Mini\ncodexproxy\tCodex Proxy (Docker)\ncopilot\tGitHub Copilot proxy\njunie\tJetBrains Junie proxy\ndevin\tDevin proxy\ndeepseek\tDeepSeek direct API\nantigravity\tAntigravity account proxy')" || {
+    profile="$(_cl_pick "Choose Claude Code backend" $'mux\tClaudeMux (all backends, <provider>/<model>)\nomniroute\tOmniRoute Server\nstrata\tStrata local Qwen Coder\npolystrata\tPolyStrata local Inkling-2-Mini\ncodexproxy\tCodex Proxy (Docker)\ncopilot\tGitHub Copilot proxy\njunie\tJetBrains Junie proxy\ndevin\tDevin proxy\ndeepseek\tDeepSeek direct API\nantigravity\tAntigravity account proxy')" || {
       _cl_warn "  cancelled"
       return 1
     }
   fi
 
   case "$profile" in
+    mux|claudemux|cm)                profile=mux ;;
     copilot|cop|opus)                profile=copilot ;;
     junie|jb)                        profile=junie ;;
     devin|dv)                        profile=devin ;;
@@ -48,6 +49,7 @@ _cl_dispatch() {
 claudeload — switch Claude Code backend
 
   (no args)   interactive menu: pick backend → pick model
+  mux         ClaudeMux multi-backend proxy (<provider>/<model>, :8787)
   copilot     GitHub Copilot proxy
   junie       JetBrains Junie proxy
   devin       interactive: pick a live model from Devin proxy

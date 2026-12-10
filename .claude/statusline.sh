@@ -54,7 +54,7 @@ ICON_CRON="⏱"         # cron/timer
 ICON_TASK="⚡"         # active tasks
 
 # ── Cached Git Info (cache for 10 seconds) ────────────────────────
-GIT_CACHE="/tmp/.claude-statusline-git-$$"
+GIT_CACHE="/tmp/.claude-statusline-git-$(id -u)-${CWD//\//_}"   # stable per user+repo: "$$" made every paint a cache miss
 GIT_INFO=""
 GIT_DIFF=""
 if [ -n "$CWD" ] && [ -d "$CWD" ]; then
@@ -90,7 +90,7 @@ if [ -n "$CWD" ] && [ -d "$CWD" ]; then
 fi
 
 # ── Version Update Check (cache for 1 hour) ────────────────────────
-VERSION_CACHE="/tmp/.claude-statusline-version-$$"
+VERSION_CACHE="/tmp/.claude-statusline-version-$(id -u)"   # stable per user: "$$" made every paint a cache miss, so npm ran on every repaint
 UPDATE_INFO=""
 if [ -n "$VERSION" ]; then
     if [ -f "$VERSION_CACHE" ] && [ "$(( $(date +%s) - $(stat -c %Y "$VERSION_CACHE" 2>/dev/null || echo 0) ))" -lt 3600 ]; then
