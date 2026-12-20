@@ -188,7 +188,8 @@
   "effortLevel": "medium",
   "modelSettings": {
     "qwen3.8-flash-next-uncensored-ud-q4_k_xl": {
-      "effortLevel": "medium"
+      "effortLevel": "low",
+      "autoCompactWindow": 900000
     },
     "gemini-3-8-flash-high": {
       "autoCompactWindow": "auto"
@@ -202,6 +203,9 @@
     },
     "claude-opus-5": {
       "autoCompactWindow": 100000
+    },
+    "qwen3.8-flash-next-coder-iq1_m": {
+      "effortLevel": "low"
     }
   },
   "awaySummaryEnabled": true,

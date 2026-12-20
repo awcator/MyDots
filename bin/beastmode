@@ -41,9 +41,45 @@ release_cpu() {
     sudo sh -c "echo 100 > /sys/devices/system/cpu/intel_pstate/max_perf_pct" 2>/dev/null
 }
 
+status() {  # $1 = label
+    local p0=/sys/devices/system/cpu/cpufreq/policy0 lastp maxp maxe cur cap ct pkg=0 core=0 t
+    local g gline gc gm gp gt gu gpers fv f
+    lastp=$(ls -d /sys/devices/system/cpu/cpufreq/policy* 2>/dev/null | sort -V | tail -1)
+    maxp=$(( $(cat "$p0/scaling_max_freq"  2>/dev/null || echo 0) / 1000 ))
+    maxe=$(( $(cat "${lastp:-$p0}/scaling_max_freq" 2>/dev/null || echo 0) / 1000 ))
+    cur=$(cat /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq 2>/dev/null | sort -n | tail -1)
+    cur=$(( ${cur:-0} / 1000 ))
+    cap=$(cat /sys/devices/system/cpu/intel_pstate/max_perf_pct 2>/dev/null || echo '?')
+    ct=$(grep -l '^coretemp$' /sys/class/hwmon/hwmon*/name 2>/dev/null | head -1); ct=${ct%/name}
+    if [[ -n "$ct" ]]; then
+        pkg=$(( $(cat "$ct/temp1_input" 2>/dev/null || echo 0) / 1000 ))   # Package id 0
+        for t in "$ct"/temp*_input; do
+            t=$(( $(cat "$t" 2>/dev/null || echo 0) / 1000 ))
+            (( t > core )) && core=$t
+        done
+    fi
+    g=$(nvidia-smi --query-gpu=clocks.sm,clocks.max.sm,power.draw,temperature.gpu,utilization.gpu,persistence_mode --format=csv,noheader,nounits 2>/dev/null)
+    if [[ -n "$g" ]]; then
+        IFS=, read -r gc gm gp gt gu gpers <<<"$g"
+        gt=${gt// /}; gt=${gt%%.*}
+        gline="temp ${gt}°C   clk ${gc// /}/${gm// /} MHz   pwr ${gp// /} W   util ${gu// /}%   persist $( [[ $gpers == *Enabled* ]] && echo on || echo off )"
+    else
+        gline="unavailable"
+    fi
+    gline="$gline   dynboost $(systemctl is-active --quiet nvidia-powerd && echo on || echo off)"
+    fv=$(cat /sys/devices/platform/hp-wmi/hwmon/hwmon*/pwm1_enable 2>/dev/null)
+    case "$fv" in 0) f=full ;; 1) f=manual ;; 2) f=auto ;; *) f="unknown($fv)" ;; esac
+
+    printf '\n── %s%s\n' "$1" "$( [[ $mode == status ]] || printf ' ── mode: %s' "$mode" )"
+    printf '  CPU  temp %s°C pkg / %s°C core   max P %s | E %s MHz   cur %s MHz   cap %s%%\n' \
+        "$pkg" "$core" "$maxp" "$maxe" "$cur" "$cap"
+    printf '  GPU  %s\n' "$gline"
+    printf '  FAN  %s\n' "$f"
+}
+
 mode=${1:-}
 if [[ -z "$mode" ]]; then
-    read -p "beastmode — gpu (cap CPU for the GPU) / cpu (full CPU) / all (both max) / off? [gpu] " -r mode
+    read -p "beastmode — gpu (cap CPU for the GPU) / cpu (full CPU) / all (both max) / off / status (show current)? [gpu] " -r mode
     mode=${mode:-gpu}
 fi
 case "$mode" in
@@ -51,9 +87,16 @@ case "$mode" in
     [Nn]|off|o)   mode=off ;;
     cpu|c)        mode=cpu ;;
     all|a)        mode=all ;;
-    *) echo "usage: beastmode [gpu|cpu|all|off]" >&2; exit 2 ;;
+    status|s|st)  mode=status ;;
+    *) echo "usage: beastmode [gpu|cpu|all|off|status]" >&2; exit 2 ;;
 esac
 
+if [[ $mode == status ]]; then
+    status "current"
+    exit 0
+fi
+
+status "before"
 sudo cpupower frequency-set -g powersave
 
 case "$mode" in
@@ -62,7 +105,6 @@ case "$mode" in
         sudo nvidia-smi -pm 1
         cap_cpu
         fan 0                                            # full speed
-        nvidia-smi --query-gpu=clocks.sm,clocks.max.sm,power.draw --format=csv,noheader 2>/dev/null
         ;;
     cpu)
         sudo systemctl stop nvidia-powerd 2>/dev/null
@@ -75,19 +117,13 @@ case "$mode" in
         sudo nvidia-smi -pm 1
         release_cpu
         fan 0
-        nvidia-smi --query-gpu=clocks.sm,clocks.max.sm,power.draw --format=csv,noheader 2>/dev/null
         ;;
     off)
         sudo systemctl stop nvidia-powerd 2>/dev/null
         sudo nvidia-smi -pm 0
         release_cpu
         fan 2                                            # firmware automatic
-        echo "CPU / GPU / fan restored"
         ;;
 esac
 
-printf 'now: '
-for c in /sys/devices/system/cpu/cpufreq/policy0 /sys/devices/system/cpu/cpufreq/policy8; do
-    printf '%s=%s ' "$(basename "$c")" "$(cat "$c/scaling_max_freq" 2>/dev/null)"
-done
-printf 'max_perf_pct=%s\n' "$(cat /sys/devices/system/cpu/intel_pstate/max_perf_pct 2>/dev/null)"
+status "after"
