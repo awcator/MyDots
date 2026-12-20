@@ -9,23 +9,29 @@ set -euo pipefail
 INPUT=$(cat)
 
 # ── Parse fields via jq ──────────────────────────────────────────
-MODEL=$(echo "$INPUT"       | jq -r '.model.display_name // "Unknown"')
-CWD=$(echo "$INPUT"         | jq -r '.cwd // ""')
-CTX_USED=$(echo "$INPUT"    | jq -r '.context_window.used_percentage // 0')
-COST=$(echo "$INPUT"        | jq -r '.cost.total_cost_usd // 0')
-DURATION=$(echo "$INPUT"    | jq -r '.cost.total_duration_ms // 0')
-TURNS=$(echo "$INPUT"       | jq -r '.session.turns // 0')
-ACTIVE=$(echo "$INPUT"      | jq -r '.session.is_active // false')
-VIM_MODE=$(echo "$INPUT"    | jq -r '.vim_mode // ""')
-WORKTREE=$(echo "$INPUT"    | jq -r '.worktree.is_active // false')
-VERSION=$(echo "$INPUT"     | jq -r '.version // ""')
-SESSION_ID=$(echo "$INPUT"  | jq -r '.session_id // ""')
+eval "$(printf '%s' "$INPUT" | jq -r '
+  @sh "MODEL=\(.model.display_name // "Unknown")",
+  @sh "MODEL_ID=\(.model.id // "")",
+  @sh "CWD=\(.workspace.current_dir // .cwd // "")",
+  @sh "CTX_USED=\(.context_window.used_percentage // 0)",
+  @sh "CTX_SIZE=\(.context_window.context_window_size // 0)",
+  @sh "CTX_TOTAL_IN=\(.context_window.total_input_tokens // 0)",
+  @sh "COST=\(.cost.total_cost_usd // 0)",
+  @sh "DURATION=\(.cost.total_duration_ms // 0)",
+  @sh "LINES_ADDED=\(.cost.total_lines_added // 0)",
+  @sh "LINES_REMOVED=\(.cost.total_lines_removed // 0)",
+  @sh "VIM_MODE=\(.vim.mode // "")",
+  @sh "WORKTREE=\(.worktree.name // .workspace.git_worktree // "")",
+  @sh "VERSION=\(.version // "")",
+  @sh "SESSION_ID=\(.session_id // "")",
+  @sh "TRANSCRIPT=\(.transcript_path // "")",
+  @sh "EFFORT=\(.effort.level // "")",
+  @sh "FAST_MODE=\(.fast_mode // false)"
+')"
 
 # ── Colors (TrueColor ANSI) ──────────────────────────────────────
 RST='\033[0m'
 BOLD='\033[1m'
-DIM='\033[2m'
-ITALIC='\033[3m'
 
 # Palette — soft pastels that look great on dark terminals
 C_PURPLE='\033[38;2;180;130;255m'      # lavender
@@ -44,14 +50,12 @@ ICON_FOLDER=""        # folder
 ICON_GIT="󰘬"         # git branch
 ICON_CLOCK=""        # clock
 ICON_DOLLAR="󰄛"       # dollar
-ICON_TURNS="󰑐"        # cycle/turns
 ICON_CTX="󰍛"          # memory/context
 ICON_VIM=""          # vim
 ICON_TREE=""         # tree/worktree
-ICON_ACTIVE="●"        # active indicator
 ICON_SEP_THIN="|"    # thin separator
 ICON_CRON="⏱"         # cron/timer
-ICON_TASK="⚡"         # active tasks
+ICON_TASK="⚡"         # tok/s
 
 # ── Cached Git Info (cache for 10 seconds) ────────────────────────
 GIT_CACHE="/tmp/.claude-statusline-git-$(id -u)-${CWD//\//_}"   # stable per user+repo: "$$" made every paint a cache miss
@@ -62,9 +66,9 @@ if [ -n "$CWD" ] && [ -d "$CWD" ]; then
         read -r GIT_INFO < "$GIT_CACHE" || true
         GIT_DIFF=$(sed -n '2p' "$GIT_CACHE" 2>/dev/null || true)
     else
-        GIT_BRANCH=$(git -C "$CWD" symbolic-ref --short HEAD 2>/dev/null || git -C "$CWD" rev-parse --short HEAD 2>/dev/null || echo "")
+        GIT_BRANCH=$(GIT_OPTIONAL_LOCKS=0 git -C "$CWD" symbolic-ref --short HEAD 2>/dev/null || GIT_OPTIONAL_LOCKS=0 git -C "$CWD" rev-parse --short HEAD 2>/dev/null || echo "")
         if [ -n "$GIT_BRANCH" ]; then
-            GIT_DIRTY=$(git -C "$CWD" status --porcelain 2>/dev/null | head -1)
+            GIT_DIRTY=$(GIT_OPTIONAL_LOCKS=0 git -C "$CWD" status --porcelain 2>/dev/null | head -1)
             if [ -n "$GIT_DIRTY" ]; then
                 GIT_INFO="${GIT_BRANCH} ✱"
             else
@@ -72,7 +76,7 @@ if [ -n "$CWD" ] && [ -d "$CWD" ]; then
             fi
 
             # Diff stats (+X -Y)
-            GIT_STATS=$(git -C "$CWD" diff --shortstat 2>/dev/null || echo "")
+            GIT_STATS=$(GIT_OPTIONAL_LOCKS=0 git -C "$CWD" diff --shortstat 2>/dev/null || echo "")
             if [ -n "$GIT_STATS" ]; then
                 INS=$(echo "$GIT_STATS" | grep -oP '\d+(?=\s*insertion)' || echo 0)
                 DEL=$(echo "$GIT_STATS" | grep -oP '\d+(?=\s*deletion)' || echo 0)
@@ -89,22 +93,6 @@ if [ -n "$CWD" ] && [ -d "$CWD" ]; then
     fi
 fi
 
-# ── Version Update Check (cache for 1 hour) ────────────────────────
-VERSION_CACHE="/tmp/.claude-statusline-version-$(id -u)"   # stable per user: "$$" made every paint a cache miss, so npm ran on every repaint
-UPDATE_INFO=""
-if [ -n "$VERSION" ]; then
-    if [ -f "$VERSION_CACHE" ] && [ "$(( $(date +%s) - $(stat -c %Y "$VERSION_CACHE" 2>/dev/null || echo 0) ))" -lt 3600 ]; then
-        LATEST_VERSION=$(cat "$VERSION_CACHE" 2>/dev/null || true)
-    else
-        # Run npm check in the background so it doesn't block the UI
-        (npm view @anthropic-ai/claude-code version > "$VERSION_CACHE" 2>/dev/null) &
-        LATEST_VERSION=$(cat "$VERSION_CACHE" 2>/dev/null || true)
-    fi
-    if [ -n "$LATEST_VERSION" ] && [ "$LATEST_VERSION" != "$VERSION" ]; then
-        UPDATE_INFO=" 🔄 ${C_GREEN}v${LATEST_VERSION}${RST}"
-    fi
-fi
-
 # ── Active Crons ─────────────────────────────────────────────────
 CRONS_COUNT=0
 if [ -n "$CWD" ] && [ -f "$CWD/.claude/scheduled_tasks.json" ]; then
@@ -114,15 +102,144 @@ if [ -n "$CWD" ] && [ -f "$CWD/.claude/scheduled_tasks.json" ]; then
     fi
 fi
 
-# ── Active Tasks (Subagents) ─────────────────────────────────────
+# ── Active Subagents (only ones whose meta.json isn't finished) ──
 TASKS_COUNT=0
-if [ -n "$SESSION_ID" ]; then
-    # Find the tasks directory for this session
-    TASK_DIR=$(find /tmp/claude-$(id -u) -type d -name "$SESSION_ID" 2>/dev/null | head -n 1)
-    if [ -n "$TASK_DIR" ] && [ -d "$TASK_DIR/tasks" ]; then
-        TASKS_COUNT=$(ls -1 "$TASK_DIR/tasks"/*.output 2>/dev/null | wc -l || echo 0)
+if [ -n "$TRANSCRIPT" ] && [ -n "$SESSION_ID" ]; then
+    TASK_DIR="/tmp/claude-$(id -u)/$(basename "$(dirname "$TRANSCRIPT")")/$SESSION_ID/tasks"
+    if [ -d "$TASK_DIR" ]; then
+        for link in "$TASK_DIR"/*.output; do
+            [ -L "$link" ] || continue
+            tgt=$(readlink "$link" 2>/dev/null) || continue
+            mfile="${tgt%.jsonl}.meta.json"
+            if [ ! -f "$mfile" ] || ! grep -Eq '"finished"[[:space:]]*:[[:space:]]*true' "$mfile" 2>/dev/null; then
+                TASKS_COUNT=$((TASKS_COUNT + 1))
+            fi
+        done
     fi
 fi
+
+# ── Token speed + backend-accurate cost (incremental transcript scan) ──
+CALC_COST=0
+TOK_SPEED=""
+if [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; then
+    STATS_STATE="/tmp/.claude-statusline-stats-$(id -u)-${SESSION_ID}.json"
+    if STATS_OUT=$(python3 -I - "$TRANSCRIPT" "$STATS_STATE" "$SESSION_ID" <<'PY' 2>/dev/null
+import sys, os, json, glob, datetime
+
+transcript, state_path, session_id = sys.argv[1:4]
+base_url = os.environ.get("ANTHROPIC_BASE_URL", "")
+model_env = os.environ.get("ANTHROPIC_MODEL", "")
+sig = base_url + "|" + model_env
+
+def rates(model):
+    m = (model or "").lower()
+    if "deepseek" in base_url.lower() or "deepseek" in m:
+        if "pro" in m.split("/")[-1]:
+            return ((0.044, 1.32, 3.96), (0.022, 0.66, 1.98))
+        return ((0.006, 0.30, 1.20), (0.003, 0.15, 0.60))
+    return None
+
+def is_peak(ts):
+    return ts.weekday() < 5 and (1 <= ts.hour < 4 or 6 <= ts.hour < 10)
+
+try:
+    with open(state_path) as fh:
+        state = json.load(fh)
+except Exception:
+    state = {}
+if state.get("sig") != sig:
+    state = {"sig": sig, "files": {}, "speed": [], "cost": 0.0}
+files = state.setdefault("files", {})
+speed_list = state.setdefault("speed", [])
+
+paths = [transcript]
+subdir = os.path.join(os.path.dirname(transcript), session_id, "subagents")
+paths += sorted(glob.glob(os.path.join(subdir, "*.jsonl")))
+
+for p in paths:
+    fs = files.setdefault(p, {"off": 0, "last_id": None, "last_req": None})
+    try:
+        with open(p, "rb") as fh:
+            fh.seek(fs["off"])
+            data = fh.read()
+    except OSError:
+        continue
+    cut = data.rfind(b"\n")
+    if cut < 0:
+        continue
+    chunk = data[:cut + 1]
+    fs["off"] += len(chunk)
+    for raw in chunk.splitlines():
+        try:
+            o = json.loads(raw)
+        except Exception:
+            continue
+        t = o.get("type")
+        if t == "api-request":
+            ts = o.get("timestamp")
+            if ts:
+                fs["last_req"] = ts
+        elif t == "assistant":
+            m = o.get("message") or {}
+            mid = m.get("id")
+            if not mid or mid == fs.get("last_id"):
+                continue
+            fs["last_id"] = mid
+            ts = o.get("timestamp")
+            if not ts:
+                continue
+            try:
+                dt = datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            u = m.get("usage") or {}
+            out = u.get("output_tokens", 0) or 0
+            inp = u.get("input_tokens", 0) or 0
+            cr = u.get("cache_read_input_tokens", 0) or 0
+            cw = u.get("cache_creation_input_tokens", 0) or 0
+            r = rates(m.get("model"))
+            if r:
+                hit, miss, outp = r[0] if is_peak(dt) else r[1]
+                state["cost"] = state.get("cost", 0.0) + (inp * miss + cr * hit + cw * miss + out * outp) / 1e6
+            lr = fs.get("last_req")
+            if lr and out > 0 and p == transcript:
+                try:
+                    start = datetime.datetime.fromisoformat(lr.replace("Z", "+00:00"))
+                except ValueError:
+                    start = None
+                if start:
+                    d = (dt - start).total_seconds()
+                    if 0.1 < d < 900:
+                        speed_list.append(min(out / d, 5000.0))
+                        del speed_list[:-5]
+
+try:
+    with open(state_path, "w") as fh:
+        json.dump(state, fh)
+except OSError:
+    pass
+
+sp = state.get("speed") or []
+speed = round(sum(sp[-3:]) / len(sp[-3:])) if sp else ""
+print(f"{state.get('cost', 0.0):.6f} {speed}")
+PY
+    ); then
+        read -r CALC_COST TOK_SPEED <<< "$STATS_OUT"
+    fi
+fi
+
+# ── Context window vs auto-compact window ────────────────────────
+COMPACT_WINDOW="$CTX_SIZE"
+if [ -n "$MODEL_ID" ] && [ -f "$HOME/.claude/settings.json" ]; then
+    ACW=$(jq -r --arg m "$MODEL_ID" '.modelSettings[$m].autoCompactWindow // empty' "$HOME/.claude/settings.json" 2>/dev/null || true)
+    if [[ "$ACW" =~ ^[0-9]+$ ]] && [ "$ACW" -gt 0 ]; then COMPACT_WINDOW="$ACW"; fi
+fi
+if [ "${COMPACT_WINDOW:-0}" -gt 0 ] && [ "${CTX_TOTAL_IN:-0}" -gt 0 ]; then
+    CTX_PCT=$(awk -v t="$CTX_TOTAL_IN" -v w="$COMPACT_WINDOW" 'BEGIN{ p=t*100/w; if(p>100)p=100; printf "%d", p+0.5 }')
+else
+    CTX_PCT=${CTX_USED%.*}
+fi
+CTX_PCT=${CTX_PCT:-0}
 
 # ── Format duration ──────────────────────────────────────────────
 format_duration() {
@@ -171,14 +288,17 @@ make_ctx_bar() {
     echo -e "${bar} ${color}${pct}%${RST}"
 }
 
-# ── Activity indicator ────────────────────────────────────────────
-if [ "$ACTIVE" = "true" ]; then
-    STATUS_DOT="${C_GREEN}${BOLD}${ICON_ACTIVE}${RST}"
-else
-    STATUS_DOT="${C_GRAY}${DIM}${ICON_ACTIVE}${RST}"
+# ── Compaction warning ────────────────────────────────────────────
+COMPACT_WARN=""
+if [ "$CTX_PCT" -ge 75 ]; then
+    if [ "$CTX_PCT" -ge 90 ]; then
+        COMPACT_WARN=" ${C_RED}${BOLD}⚠ compact ${CTX_PCT}%${RST}"
+    else
+        COMPACT_WARN=" ${C_ORANGE}⚠ compact ${CTX_PCT}%${RST}"
+    fi
 fi
 
-# ── Build Line 1: Model + Version + Project + Git ────────────────
+# ── Build Line 1: Model + Version + Effort + Project + Git ────────
 PROJECT_NAME=""
 if [ -n "$CWD" ]; then
     PROJECT_NAME="$CWD"
@@ -186,15 +306,27 @@ fi
 
 LINE1=""
 
-# Status dot
-LINE1+="${STATUS_DOT} "
-
 # Model badge
 LINE1+="${C_PURPLE}${BOLD}${ICON_MODEL} ${MODEL}${RST}"
 
-# Version and Update Check
+# Version
 if [ -n "$VERSION" ]; then
-    LINE1+=" ${C_GRAY}v${VERSION}${RST}${UPDATE_INFO}"
+    LINE1+=" ${C_GRAY}v${VERSION}${RST}"
+fi
+
+# Effort + fast mode
+if [ -n "$EFFORT" ] && [ "$EFFORT" != "null" ]; then
+    case "$EFFORT" in
+        low)       EFFORT_COLOR="$C_GRAY" ;;
+        medium)    EFFORT_COLOR="$C_CYAN" ;;
+        high)      EFFORT_COLOR="$C_YELLOW" ;;
+        xhigh|max) EFFORT_COLOR="$C_RED" ;;
+        *)         EFFORT_COLOR="$C_GRAY" ;;
+    esac
+    LINE1+=" ${EFFORT_COLOR}effort:${EFFORT}${RST}"
+fi
+if [ "$FAST_MODE" = "true" ]; then
+    LINE1+=" ${C_YELLOW}fast${RST}"
 fi
 
 # Separator
@@ -215,8 +347,8 @@ if [ -n "$GIT_INFO" ]; then
 fi
 
 # Worktree indicator
-if [ "$WORKTREE" = "true" ]; then
-    LINE1+=" ${C_PINK}${ICON_TREE}${RST}"
+if [ -n "$WORKTREE" ]; then
+    LINE1+=" ${C_PINK}${ICON_TREE} ${WORKTREE}${RST}"
 fi
 
 # Vim mode
@@ -225,12 +357,12 @@ if [ -n "$VIM_MODE" ] && [ "$VIM_MODE" != "null" ]; then
     case "$VIM_MODE" in
         NORMAL)  LINE1+="${C_BLUE}${BOLD}${ICON_VIM} NOR${RST}" ;;
         INSERT)  LINE1+="${C_GREEN}${BOLD}${ICON_VIM} INS${RST}" ;;
-        VISUAL)  LINE1+="${C_PURPLE}${BOLD}${ICON_VIM} VIS${RST}" ;;
+        VISUAL*) LINE1+="${C_PURPLE}${BOLD}${ICON_VIM} VIS${RST}" ;;
         *)       LINE1+="${C_GRAY}${ICON_VIM} ${VIM_MODE}${RST}" ;;
     esac
 fi
 
-# ── Build Line 2: Voice + Context + Cost + Duration + Turns + Tasks ──
+# ── Build Line 2: Voice + Context + tok/s + Cost + Duration + Tasks ──
 LINE2=""
 
 # Voice indicators (PTT recorder / spoken reply)
@@ -242,17 +374,42 @@ elif [ -f "$HOME/.claude/voice-speaking" ]; then
     LINE2+="${C_CYAN}󰔊 SPEAK${RST}  "
 fi
 
-# Context bar
-CTX_INT=${CTX_USED%.*}  # strip decimal
-CTX_INT=${CTX_INT:-0}
-LINE2+="${C_CYAN}${ICON_CTX}${RST} $(make_ctx_bar "$CTX_INT")"
+# Context bar + compaction warning
+LINE2+="${C_CYAN}${ICON_CTX}${RST} $(make_ctx_bar "$CTX_PCT")${COMPACT_WARN}"
 
 # Separator
 LINE2+="  ${C_GRAY}${ICON_SEP_THIN}${RST}  "
 
-# Cost
-COST_FMT=$(format_cost "$COST")
+# tok/s
+if [ -n "$TOK_SPEED" ]; then
+    LINE2+="${C_PURPLE}${ICON_TASK} ${TOK_SPEED} tok/s${RST} ${C_GRAY}${ICON_SEP_THIN}${RST} "
+fi
+
+# Cost (computed from the backend claudeload selected)
+BILL_MODEL="${MODEL_ID:-$MODEL}"
+BILL="unknown"
+if [[ "${ANTHROPIC_BASE_URL:-}" == *deepseek* || "$BILL_MODEL" == *deepseek* ]]; then
+    BILL="deepseek"
+elif [[ "$BILL_MODEL" == claude* ]]; then
+    BILL="claude"
+else
+    case "${ANTHROPIC_BASE_URL:-}" in
+        http://localhost:8080*|http://127.0.0.1:8080*|http://localhost:8090*|http://127.0.0.1:8090*|http://localhost:8091*|http://127.0.0.1:8091*)
+            BILL="free" ;;
+    esac
+fi
+case "$BILL" in
+    deepseek) COST_FMT=$(format_cost "$CALC_COST") ;;
+    claude)   COST_FMT=$(format_cost "$COST") ;;
+    free)     COST_FMT="0.00" ;;
+    *)        COST_FMT="n/a" ;;
+esac
 LINE2+="${C_GREEN}${ICON_DOLLAR} \$${COST_FMT}${RST}"
+
+# Lines changed
+if [ "${LINES_ADDED:-0}" -gt 0 ] || [ "${LINES_REMOVED:-0}" -gt 0 ]; then
+    LINE2+=" ${C_GREEN}+${LINES_ADDED}${RST} ${C_RED}-${LINES_REMOVED}${RST}"
+fi
 
 # Separator
 LINE2+=" ${C_GRAY}${ICON_SEP_THIN}${RST} "
@@ -261,13 +418,7 @@ LINE2+=" ${C_GRAY}${ICON_SEP_THIN}${RST} "
 DUR_FMT=$(format_duration "$DURATION")
 LINE2+="${C_YELLOW}${ICON_CLOCK} ${DUR_FMT}${RST}"
 
-# Turns (only if present)
-if [ "$TURNS" != "0" ] && [ -n "$TURNS" ]; then
-    LINE2+=" ${C_GRAY}${ICON_SEP_THIN}${RST} "
-    LINE2+="${C_PINK}${ICON_TURNS} ${TURNS}${RST}"
-fi
-
-# Crons and Tasks
+# Crons and active subagents
 if [ "$CRONS_COUNT" -gt 0 ] || [ "$TASKS_COUNT" -gt 0 ]; then
     LINE2+=" ${C_GRAY}${ICON_SEP_THIN}${RST} "
 
@@ -276,7 +427,7 @@ if [ "$CRONS_COUNT" -gt 0 ] || [ "$TASKS_COUNT" -gt 0 ]; then
     fi
 
     if [ "$TASKS_COUNT" -gt 0 ]; then
-        LINE2+="${C_BLUE}${ICON_TASK} ${TASKS_COUNT}${RST}"
+        LINE2+="${C_BLUE}⚙ ${TASKS_COUNT}${RST}"
     fi
 fi
 
