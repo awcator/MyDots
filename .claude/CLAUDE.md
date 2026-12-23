@@ -21,3 +21,5 @@
 - Flow: `camofox_create_tab` with a search URL → `camofox_snapshot` → open the best results → `camofox_close_tab`.
 - Search URLs: `https://www.google.com/search?q=…`, `https://search.brave.com/search?q=…`, `https://html.duckduckgo.com/html/?q=…`, `https://www.startpage.com/do/search?q=…`, `https://www.bing.com/search?q=…`. For news, current events, prices, or contested/political topics ALWAYS search at least 2 engines (e.g. Google + Brave) and cross-check before answering.
 - Server is the `camofox` systemd user service on 127.0.0.1:9377; if tools fail, check `systemctl --user status camofox`.
+
+@RTK.md
