@@ -1,60 +1,81 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -u
+
 POSITION="${1:-right}"
-XRANDR_OUT=$(xrandr --current)
-
-PRIMARY=$(echo "$XRANDR_OUT" | awk '/ connected/ {print $1}' | grep -i 'edp' | head -n1)
-[ -z "$PRIMARY" ] && PRIMARY=$(echo "$XRANDR_OUT" | awk '/ connected primary/ {print $1}')
-[ -z "$PRIMARY" ] && PRIMARY=$(echo "$XRANDR_OUT" | awk '/ connected/ {print $1}' | head -n1)
-
-[ -z "$PRIMARY" ] && { echo "Error: No primary display found."; exit 1; }
-
-EXTERNAL=$(echo "$XRANDR_OUT" | awk '/ connected/ {print $1}' | grep -vi 'edp' | head -n1)
-
-# USB-C DP alt-mode often dies after hibernate; reloading the ucsi driver brings it back
-if [ -z "$EXTERNAL" ]; then
-    echo "No external monitor detected, reloading USB-C (ucsi) driver..."
-    sudo -A sh -c 'modprobe -r ucsi_acpi typec_ucsi; modprobe ucsi_acpi'
-    sleep 4
-    XRANDR_OUT=$(xrandr)   # full probe, --current would return the stale cache
-    EXTERNAL=$(echo "$XRANDR_OUT" | awk '/ connected/ {print $1}' | grep -vi 'edp' | head -n1)
-fi
-
-CMD="xrandr"
-
-if [ -z "$EXTERNAL" ]; then
-    echo "Restoring to laptop display (no external monitors detected)."
-    for out in $(echo "$XRANDR_OUT" | awk '/ connected| disconnected/ {print $1}'); do
-        [ "$out" != "$PRIMARY" ] && CMD="$CMD --output $out --off"
-    done
-    CMD="$CMD --output $PRIMARY --auto --primary"
-    eval "$CMD"
-    # pull every i3 workspace back to the laptop, then refocus the original one
-    if command -v i3-msg >/dev/null; then
-        FOCUSED=$(i3-msg -t get_workspaces | jq -r '.[] | select(.focused) | .name')
-        i3-msg -t get_workspaces | jq -r --arg p "$PRIMARY" '.[] | select(.output != $p) | .name' |
-            while IFS= read -r ws; do
-                i3-msg "workspace \"$ws\"; move workspace to output $PRIMARY" >/dev/null
-            done
-        [ -n "$FOCUSED" ] && i3-msg "workspace \"$FOCUSED\"" >/dev/null
-    fi
-    exit 0
-fi
-
-echo "Primary: $PRIMARY | External: $EXTERNAL | Position: $POSITION"
-
-for out in $(echo "$XRANDR_OUT" | awk '/ disconnected/ {print $1}'); do
-    CMD="$CMD --output $out --off"
-done
-
-CMD="$CMD --output $PRIMARY --auto --primary"
 
 case "$POSITION" in
-    right)             CMD="$CMD --output $EXTERNAL --auto --right-of $PRIMARY" ;;
-    left)              CMD="$CMD --output $EXTERNAL --auto --left-of $PRIMARY" ;;
-    above|top|up)      CMD="$CMD --output $EXTERNAL --auto --above $PRIMARY" ;;
-    below|bottom|down) CMD="$CMD --output $EXTERNAL --auto --below $PRIMARY" ;;
-    *) echo "Usage: fixMonitor [right|left|above|below]"; exit 1 ;;
+ right|left|above|below) ;;
+ *) echo "Usage: fixMonitor [right|left|above|below]" >&2; exit 2 ;;
 esac
 
-eval "$CMD"
-echo "Done."
+command -v xrandr >/dev/null || { echo "Error: xrandr not installed." >&2; exit 1; }
+
+# Request a fresh RandR query instead of relying on --current's cached state.
+XRANDR_OUT=$(xrandr --query 2>&1) || { echo "$XRANDR_OUT" >&2; exit 1; }
+
+mapfile -t CONNECTED < <(awk '$2 == "connected" {print $1}' <<< "$XRANDR_OUT")
+
+PRIMARY=""
+for output in "${CONNECTED[@]}"; do
+ if [[ "$output" =~ ^eDP ]]; then PRIMARY="$output"; break; fi
+done
+
+if [[ -z "$PRIMARY" ]]; then
+ PRIMARY=$(awk '$2 == "connected" && $3 == "primary" {print $1; exit}' <<< "$XRANDR_OUT")
+fi
+if [[ -z "$PRIMARY" && ${#CONNECTED[@]} -gt 0 ]]; then
+ PRIMARY="${CONNECTED[0]}"
+fi
+
+if [[ -z "$PRIMARY" ]]; then
+ echo "Error: No connected display found."
+ exit 1
+fi
+
+EXTERNAL=()
+for output in "${CONNECTED[@]}"; do
+ [[ "$output" == "$PRIMARY" ]] || EXTERNAL+=("$output")
+done
+
+if [[ ${#EXTERNAL[@]} -eq 0 ]]; then
+ echo "No external display is reported connected. Keeping $PRIMARY enabled."
+ xrandr --output "$PRIMARY" --auto --primary || exit 1
+
+ if command -v i3-msg >/dev/null && command -v jq >/dev/null; then
+ FOCUSED=$(i3-msg -t get_workspaces | jq -r '.[] | select(.focused) | .name')
+ while IFS= read -r ws; do
+ [[ -n "$ws" ]] && i3-msg "workspace \"$ws\"; move workspace to output $PRIMARY" >/dev/null
+ done < <(i3-msg -t get_workspaces | jq -r --arg p "$PRIMARY" '.[] | select(.output != $p) | .name')
+ [[ -n "$FOCUSED" ]] && i3-msg "workspace \"$FOCUSED\"" >/dev/null
+ fi
+ exit 0
+fi
+
+echo "Primary: $PRIMARY"
+echo "External displays: ${EXTERNAL[*]}"
+echo "Position: $POSITION"
+
+# Disable only connectors that the server explicitly reports disconnected.
+ARGS=()
+while read -r output; do
+ [[ -n "$output" ]] && ARGS+=(--output "$output" --off)
+done < <(awk '$2 == "disconnected" {print $1}' <<< "$XRANDR_OUT")
+
+ARGS+=(--output "$PRIMARY" --auto --primary)
+PREVIOUS="$PRIMARY"
+for output in "${EXTERNAL[@]}"; do
+ case "$POSITION" in
+ right) ARGS+=(--output "$output" --auto --right-of "$PREVIOUS") ;;
+ left) ARGS+=(--output "$output" --auto --left-of "$PREVIOUS") ;;
+ above) ARGS+=(--output "$output" --auto --above "$PREVIOUS") ;;
+ below) ARGS+=(--output "$output" --auto --below "$PREVIOUS") ;;
+ esac
+ PREVIOUS="$output"
+done
+
+if ! xrandr "${ARGS[@]}"; then
+ echo "Error: Failed to configure displays." >&2
+ exit 1
+fi
+
+echo "Display configuration completed."
