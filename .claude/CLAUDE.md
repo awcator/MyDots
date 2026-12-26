@@ -22,4 +22,10 @@
 - Search URLs: `https://www.google.com/search?q=…`, `https://search.brave.com/search?q=…`, `https://html.duckduckgo.com/html/?q=…`, `https://www.startpage.com/do/search?q=…`, `https://www.bing.com/search?q=…`. For news, current events, prices, or contested/political topics ALWAYS search at least 2 engines (e.g. Google + Brave) and cross-check before answering.
 - Server is the `camofox` systemd user service on 127.0.0.1:9377; if tools fail, check `systemctl --user status camofox`.
 
+# Subagents on any mux model
+- The Agent tool's `model` param only accepts `sonnet|opus|haiku|fable` — any other value (e.g. `deepseek/deepseek-flash`) fails schema validation.
+- To run a subagent on an arbitrary ClaudeMux model (`<provider>/<model>`), write `~/.claude/agents/<name>.md` with frontmatter `name`, `description`, and `model: <provider>/<model>` (example: `~/.claude/agents/deepseek-flash.md`), then call Agent with `subagent_type: <name>` and no `model`.
+- New agent types hot-load mid-session — no restart needed. It can take a moment; if Agent says `Agent type '<name>' not found`, wait for the system notice that it became available, then retry.
+- The `model` field in the current session's env is overwritten per subagent from this frontmatter; models route through ClaudeMux at 127.0.0.1:8787.
+
 @RTK.md
