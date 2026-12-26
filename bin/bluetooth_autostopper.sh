@@ -3,4 +3,4 @@
 #sudo systemctl restart bluetooth.service
 #blueman-applet &
 #blueman-manager &
-LANG=C pactl subscribe | grep --line-buffered "Event 'remove' on sink" | xargs -L 1 ~/bin/realpause
+LANG=C pactl subscribe | grep --line-buffered "Event 'remove' on sink #" | xargs -L 1 ~/bin/realpause

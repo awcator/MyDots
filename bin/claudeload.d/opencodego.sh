@@ -203,6 +203,7 @@ if u:
   all="$(printf '%s\n' "$tsv" | cut -f1)"
   vendor="$(_cl_vendor_of "$base")"
   fast="$(_cl_derive_fast "$all" "^${vendor}.*(flash|fast|lite|mini|haiku)")"
+  printf '%s\n' "$all" | \grep -qxF 'claude-haiku-5-5' && fast='claude-haiku-5-5'
   sonnet="$(_cl_derive_fast "$all" "^${vendor}.*(sonnet|pro|max)" "fast|flash|lite|mini|haiku")"
   : "${fast:=$base}" "${sonnet:=$base}"
 

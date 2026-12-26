@@ -1,4 +1,5 @@
 {
+  "theme": "custom:purple",
   "awsAuthRefresh": "aws sso login --profile default",
   "env": {
     "PLAYWRIGHT_MCP_EXECUTABLE_PATH": "/sbin/brave",
