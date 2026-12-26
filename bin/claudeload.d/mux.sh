@@ -24,7 +24,33 @@ _cl_backend_run() {
     _cl_die "mux: couldn't fetch models from $base_url (no backends up?)"
     return 1
   }
-  tsv="$(_cl_basic_models_tsv "$models_json" owned_by "")"
+  tsv="$(_cl_models_to_tsv "$models_json" "${_CL_PY_SORT}"'
+import json, os
+def _fmt_p(p):
+    return ("%.6f" % float(p or 0)).rstrip("0").rstrip(".")
+models = json.loads(os.environ["_CL_JSON"]).get("data", [])
+rows = {}
+for m in models:
+    if not isinstance(m, dict) or not m.get("id"):
+        continue
+    mid = m["id"]
+    label = m.get("owned_by") or ""
+    cost = (m.get("cost") or {}).get("text") or {}
+    inp = (cost.get("input") or {}).get("price")
+    out = (cost.get("output") or {}).get("price")
+    cache = ((cost.get("input") or {}).get("cache") or {}).get("read")
+    status = ""
+    if inp is not None and out is not None:
+        if inp == 0 and out == 0:
+            status = "🆓 free"
+        else:
+            status = "💵 in $%s · out $%s" % (_fmt_p(inp), _fmt_p(out))
+            if cache is not None:
+                status += " · ♻️ cache $%s" % _fmt_p(cache)
+    rows[mid] = (mid, label, status)
+for mid, label, status in sorted(rows.values(), key=_nkey):
+    print("%s\t%s\t%s" % (mid, label, status))
+')"
   base="$(_cl_select_model "ClaudeMux models ($base_url)" "$tsv" "$model_override")" || return 1
 
   _cl_export_models "$base"
