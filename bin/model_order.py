@@ -104,7 +104,48 @@ def _kind(model_id, status):
     return "coding", ""
 
 
-def order_models(items):
+_ANSI_RE = re.compile(r"\033\[[^m]*m")
+_WARNING_HINTS = ("⚠", "provider not active", "no tool calling", "training yes",
+                  "limited regions yes", "region-limited", "trains on data")
+
+SORT_MODES = ("intel", "cheap", "warn")
+SORT_LABELS = {
+    "intel": "🧠 strongest first",
+    "cheap": "💸 cheapest first",
+    "warn": "⚠️ warnings first",
+}
+
+
+def _plain(text):
+    return _ANSI_RE.sub("", text or "")
+
+
+def price_of(item):
+    """Blended $/1M-token price parsed from a row's status text (None = unknown).
+
+    Coding agents spend most tokens on cached input, then fresh input, then
+    output; weight them 70/25/5.
+    """
+    s = _plain(item[2])
+    if "free" in s.casefold() or "🆓" in s:
+        return 0.0
+    ins = re.findall(r"(?:^|[^\w])in \$([\d.]+)", s)
+    outs = re.findall(r"(?:^|[^\w])out \$([\d.]+)", s)
+    if not ins:
+        return None
+    i = float(ins[0])
+    o = float(outs[0]) if outs else i
+    caches = re.findall(r"cache \$([\d.]+)", s)
+    c = float(caches[0]) if caches else i
+    return round(0.70 * c + 0.25 * i + 0.05 * o, 6)
+
+
+def warning_count(item):
+    s = _plain(item[2]).casefold()
+    return sum(1 for hint in _WARNING_HINTS if hint in s)
+
+
+def order_models(items, mode="intel"):
     """Sort picker rows; preserve each provider's original selectable model ID."""
     try:
         data = json.loads(_DATA_FILE.read_text(encoding="utf-8"))
@@ -143,4 +184,18 @@ def order_models(items):
         item = (model_id, title, status, icon, _GROUPS[group])
         return (_GROUP_ORDER[group], rank, _natural_key(model_id)), item
 
-    return [item for _, item in sorted(map(decorated, items), key=lambda entry: entry[0])]
+    ranked = [item for _, item in sorted(map(decorated, items), key=lambda entry: entry[0])]
+    if mode == "cheap":
+        def cheap_key(pair):
+            pos, item = pair
+            price = price_of(item)
+            return (price is None, price if price is not None else 0.0, pos)
+        order = [item for _, item in sorted(enumerate(ranked), key=cheap_key)]
+        header = "💸 Cheapest first · $/1M blended (70% cache + 25% in + 5% out)"
+        return [it[:4] + (header,) for it in order]
+    if mode == "warn":
+        order = [item for _, item in sorted(enumerate(ranked),
+                 key=lambda pair: (-warning_count(pair[1]), pair[0]))]
+        header = "⚠️ Warnings first · then strength"
+        return [it[:4] + (header,) for it in order]
+    return ranked

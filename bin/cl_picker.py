@@ -15,7 +15,7 @@ import tty
 import unicodedata
 from itertools import groupby
 
-from model_order import order_models
+from model_order import SORT_LABELS, SORT_MODES, order_models
 
 RESET = "\033[0m"
 BOLD  = "\033[1m"
@@ -153,7 +153,8 @@ def filter_items(items, filter_text, model_mode=False):
             visible.append(m)
     return visible
 
-def render_ui(items, selected_idx, filter_text, heading_title, model_mode=False):
+def render_ui(items, selected_idx, filter_text, heading_title, model_mode=False,
+              sort_mode="intel"):
     tw, th = get_termsize()
     visible = filter_items(items, filter_text, model_mode)
 
@@ -172,6 +173,7 @@ def render_ui(items, selected_idx, filter_text, heading_title, model_mode=False)
 
     search = f"  Search: {filter_text}▌  (type to filter)"
     if model_mode:
+        search += f"   Sort: {SORT_LABELS.get(sort_mode, sort_mode)} [Tab]"
         search += (f"   [{visible[selected_idx][4]}]" if visible else "")
     lines.append(C_BORDER + "║" + RESET + C_WARN + fit_text(search, tw - 2) + RESET + C_BORDER + "║" + RESET)
     lines.append(C_BORDER + "╠" + "═" * (tw - 2) + "╣" + RESET)
@@ -206,12 +208,42 @@ def render_ui(items, selected_idx, filter_text, heading_title, model_mode=False)
         lines.append(C_BORDER + "║" + RESET + DIM + fit_text(hint, tw - 2) + RESET + C_BORDER + "║" + RESET)
 
     lines.append(C_BORDER + "╠" + "═" * (tw - 2) + "╣" + RESET)
-    keys_help = "  ↑/↓/←/→: move   PgUp/PgDn: page   Enter: pick   ESC: clear/quit"
+    keys_help = "  ↑/↓/←/→: move   PgUp/PgDn: page   Tab: sort   Enter: pick   ESC: clear/quit"
     lines.append(C_BORDER + "║" + RESET + DIM + fit_text(keys_help, tw - 2) + RESET + C_BORDER + "║" + RESET)
     lines.append(C_BORDER + "╚" + "═" * (tw - 2) + "╝" + RESET)
 
     write_tty("\033[H\033[2J" + "\n".join(lines) + "\n")
     return visible, selected_idx, pages, positions
+
+def trains_on_data(item):
+    return "trains on data" in strip_ansi(item[2]).casefold()
+
+
+def render_confirm(item):
+    """Full-screen warning shown before selecting a data-training model."""
+    tw, _ = get_termsize()
+    mid, title, status = item[:3]
+    red = fg(255, 90, 90)
+    body = [
+        f"  Model: {mid}" + (f" · {title}" if title and title != mid else ""),
+        f"  {strip_ansi(status).strip()}",
+        "",
+        "  ⚠️  This model TRAINS ON YOUR REQUEST DATA.",
+        "      Your prompts and code may be used to train the provider's models.",
+        "      The workspace setting 'Allow paid endpoints that train on request data'",
+        "      must be enabled for this model to work — otherwise the request fails.",
+        "",
+        "  Press y to continue anyway, any other key to go back.",
+    ]
+    prefix = red + BOLD + "╔══ ⚠️  DATA-TRAINING WARNING "
+    lines = [prefix + "═" * max(0, tw - vis_len(strip_ansi(prefix)) - 1) + "╗" + RESET]
+    for b in body:
+        lines.append(C_BORDER + "║" + RESET +
+                     (red if "TRAINS" in b or "⚠️" in b else C_SEL_FG) +
+                     fit_text(b, tw - 2) + RESET + C_BORDER + "║" + RESET)
+    lines.append(red + BOLD + "╚" + "═" * (tw - 2) + "╝" + RESET)
+    write_tty("\033[H\033[2J" + "\n".join(lines) + "\n")
+
 
 def read_char(fd):
     data = os.read(fd, 1)
@@ -262,8 +294,10 @@ def main():
         sys.exit(1)
 
     model_mode = len(sys.argv) > 2 and sys.argv[2] == "models"
+    base_items = items
+    sort_mode = "intel"
     if model_mode:
-        items = order_models(items)
+        items = order_models(base_items, sort_mode)
 
     heading_title = sys.argv[1] if len(sys.argv) > 1 else "Picker"
 
@@ -274,16 +308,26 @@ def main():
     try:
         while True:
             visible, selected_idx, pages, positions = render_ui(
-                items, selected_idx, filter_text, heading_title, model_mode
+                items, selected_idx, filter_text, heading_title, model_mode, sort_mode
             )
 
             key = read_key()
 
             if key in ("UP", "DOWN", "LEFT", "RIGHT", "PGUP", "PGDN"):
                 selected_idx = move_selection(pages, positions, selected_idx, key, len(visible))
+            elif key == "\t" and model_mode:
+                sort_mode = SORT_MODES[(SORT_MODES.index(sort_mode) + 1) % len(SORT_MODES)]
+                items = order_models(base_items, sort_mode)
+                selected_idx = 0
             elif key in ("\r", "\n"):
                 if visible:
-                    sys.stdout.write(visible[selected_idx][0])
+                    chosen = visible[selected_idx]
+                    if trains_on_data(chosen):
+                        render_confirm(chosen)
+                        answer = read_key()
+                        if answer not in ("y", "Y"):
+                            continue
+                    sys.stdout.write(chosen[0])
                     sys.stdout.flush()
                     sys.exit(0)
             elif key in ("\x7f", "\x08"):

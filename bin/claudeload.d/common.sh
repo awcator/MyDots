@@ -23,8 +23,7 @@ _cl_die()  { echo "$*" >&2; return 1; }
 _cl_clear_env() {
   local v
   while IFS= read -r v; do unset -v "$v"; done < <(compgen -v 'ANTHROPIC_')
-  # DeepSeek deliberately sets this to low. Do not carry that constraint into
-  # another backend, where it can silently reduce Codex reasoning quality.
+  # Don't carry an effort override from a previous backend into the next one.
   unset CLAUDE_CODE_EFFORT_LEVEL
   # Only a backend that knows its model's window (strata) declares this; carry
   # it across a switch and Claude Code sizes every later model to that window.

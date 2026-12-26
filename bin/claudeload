@@ -26,7 +26,7 @@ source "$_CLD_ROOT/bin/claudeload.d/common.sh"
 _cl_dispatch() {
   local profile="${1:-}" model="${2:-}"
   if [[ -z "$profile" || "$profile" == menu || "$profile" == m ]]; then
-    profile="$(_cl_pick "Choose Claude Code backend" $'mux\tClaudeMux (all backends, <provider>/<model>)\nomniroute\tOmniRoute Server\nstrata\tStrata local Qwen Coder\npolystrata\tPolyStrata local Inkling-2-Mini\nlastresort\tBrowser chat API (all providers via CDP)\ncodexproxy\tCodex Proxy (Docker)\ncopilot\tGitHub Copilot proxy\njunie\tJetBrains Junie proxy\ndevin\tDevin proxy\ndeepseek\tDeepSeek direct API\nantigravity\tAntigravity account proxy')" || {
+    profile="$(_cl_pick "Choose Claude Code backend" $'mux\tClaudeMux (all backends, <provider>/<model>)\nomniroute\tOmniRoute Server\nstrata\tStrata local Qwen Coder\npolystrata\tPolyStrata local Inkling-2-Mini\nlastresort\tBrowser chat API (all providers via CDP)\ncodexproxy\tCodex Proxy (Docker)\ncopilot\tGitHub Copilot proxy\njunie\tJetBrains Junie proxy\ndevin\tDevin proxy\ndeepseek\tDeepSeek direct API\nopencodego\tOpenCode Go subscription\nantigravity\tAntigravity account proxy')" || {
       _cl_warn "  cancelled"
       return 1
     }
@@ -38,6 +38,7 @@ _cl_dispatch() {
     junie|jb)                        profile=junie ;;
     devin|dv)                        profile=devin ;;
     deepseek)                        profile=deepseek ;;
+    opencodego|ocg|opencode|oc)      profile=opencodego ;;
     antigravity|ag)                  profile=antigravity ;;
     codexproxy|codex-proxy|codex|cp) profile=codexproxy ;;
     omniroute|or)                    profile=omniroute ;;
@@ -55,6 +56,7 @@ claudeload — switch Claude Code backend
   junie       JetBrains Junie proxy
   devin       interactive: pick a live model from Devin proxy
   deepseek    DeepSeek models (api.deepseek.com)
+  opencodego  OpenCode Go subscription (opencode.ai/inference/go/anthropic)
   antigravity Antigravity account proxy
   codexproxy  Codex Proxy via Docker
   omniroute   OmniRoute server
