@@ -18,6 +18,7 @@ __pycache__/
 
 # machine state
 .config/cmus/
+.config/Thunar/accels.scm
 .netrwhist
 
 # Keep portable Codex configuration despite the machine's global ignore rules.

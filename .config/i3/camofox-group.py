@@ -1,6 +1,8 @@
 #!/usr/bin/python3
 # Tile camoufox (agent browser) windows on ws6: i3 tabs of <=10-window grids; re-grid on open/close.
+# Only ws6 windows are tiled; ws7 (cf-alert captcha tabs) is left alone.
 import math
+import signal
 import threading
 import i3ipc
 import Xlib.display
@@ -39,7 +41,8 @@ def clear_ws_urgency():
 
 def windows():
     return sorted((c for c in cmd.get_tree().leaves()
-                   if (c.window_class or "").lower() == "camoufox" and "on" not in (c.floating or "")),
+                   if (c.window_class or "").lower() == "camoufox" and "on" not in (c.floating or "")
+                   and c.workspace() and c.workspace().name in (WS, "_cftmp")),
                   key=lambda c: c.window)
 
 
@@ -82,6 +85,15 @@ def soon(_, e):
     timer.start()
 
 
+def on_usr1(*_):
+    # cf-alert moved a captcha tab to/from ws7: re-grid ws6
+    global timer
+    if timer:
+        timer.cancel()
+    timer = threading.Timer(0.1, regrid)
+    timer.start()
+
+
 def on_urgent(_, e):
     if not e.container.urgent or not e.container.window:
         return
@@ -93,6 +105,7 @@ def on_urgent(_, e):
         clear_urgency(c.window)
 
 
+signal.signal(signal.SIGUSR1, on_usr1)
 regrid()
 clear_ws_urgency()
 i3.on(i3ipc.Event.WINDOW_NEW, soon)

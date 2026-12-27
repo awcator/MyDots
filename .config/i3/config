@@ -33,7 +33,9 @@ set $base      #1e1e2e
 set $mantle    #181825
 set $crust     #11111b
 
-focus_on_window_activation urgent
+# none: "urgent" marks windows urgent on every activation request; camoufox/Playwright sends one per new tab, popping the hidden i3bar
+# lets see what happens https://github.com/i3/i3/issues/6675#issuecomment-8115566292
+focus_on_window_activation none
 no_focus [class="teams-for-linux"]
 for_window [class="teams-for-linux" urgent="latest"] focus
 for_window [instance=windsurf] sticky enable
@@ -416,7 +418,8 @@ assign [class="Chromium"] $ws2
 assign [class="dde-file-manager"] $ws4
 assign [class="TelegramDesktop"] $ws5
 assign [class="Firefox"] $ws6
-assign [class="(?i)camoufox"] $ws6
+# move (not assign): assign to a hidden ws marks each new camoufox tab urgent, popping the hidden i3bar
+for_window [class="(?i)camoufox"] move to workspace $ws6
 assign [class="discord"] $ws3
 assign [class="vlc"] $ws7
 for_window [class="teams-for-linux"] move to workspace $ws4

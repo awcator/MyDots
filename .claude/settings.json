@@ -1,5 +1,4 @@
 {
-  "theme": "custom:purple",
   "awsAuthRefresh": "aws sso login --profile default",
   "env": {
     "PLAYWRIGHT_MCP_EXECUTABLE_PATH": "/sbin/brave",
@@ -228,6 +227,9 @@
     },
     "deepseek-flash": {
       "effortLevel": "medium"
+    },
+    "opencodego/deepseek-v4.1-flash": {
+      "effortLevel": "medium"
     }
   },
   "awaySummaryEnabled": true,
@@ -236,6 +238,7 @@
   "claudeMdExcludes": [
     "**/*.md"
   ],
+  "theme": "custom:purple",
   "verbose": true,
   "autoCompactEnabled": true,
   "skipAutoPermissionPrompt": true,
