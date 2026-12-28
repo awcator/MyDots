@@ -1038,7 +1038,7 @@ def cmd_has(cmd: str, s: int, e: int, needle: str) -> bool:
 #  HUD — palette, geometry, drawing helpers
 # ══════════════════════════════════════════════════════════════════════════
 
-WINDOW_W, WINDOW_H = 980, 860
+WINDOW_W, WINDOW_H = 980, 890
 BG = "#131519"
 BORDER = "#3c4549"
 TEAL = "#5bb1b4"
@@ -1060,11 +1060,11 @@ NORMAL = Pango.Weight.NORMAL
 MEDIUM = Pango.Weight.MEDIUM
 BOLD = Pango.Weight.BOLD
 
-ALERT_X, ALERT_Y, ALERT_W, ALERT_H = 20.0, 82.0, 940.0, 384.0
-RECENT_TITLE_CY = 489.0
-RECENT_LINE_Y = 506.5
-COLHEAD_CY = 520.0
-ROWS_Y = 532.0
+ALERT_X, ALERT_Y, ALERT_W, ALERT_H = 20.0, 82.0, 940.0, 414.0
+RECENT_TITLE_CY = 519.0
+RECENT_LINE_Y = 536.5
+COLHEAD_CY = 550.0
+ROWS_Y = 562.0
 ROW_H = 26.5
 LIST_ROWS = 8
 COL_TIME_X = 36.0
@@ -1072,12 +1072,14 @@ COL_AGENT_X = 104.0
 COL_AGENT_W = 99.0
 COL_PILL_X = 212.0
 COL_PILL_W = 86.0
-COL_CMD_X = 308.0
-COL_CMD_W = 382.0
+COL_SESS_X = 308.0
+COL_SESS_W = 76.0
+COL_CMD_X = 388.0
+COL_CMD_W = 302.0
 COL_REASON_X = 700.0
 COL_REASON_W = 242.0
-LIVE_X, LIVE_Y, LIVE_W, LIVE_H = 20.0, 756.0, 940.0, 42.0
-HINT_CY = 824.0
+LIVE_X, LIVE_Y, LIVE_W, LIVE_H = 20.0, 786.0, 940.0, 42.0
+HINT_CY = 854.0
 
 DECISIONS = {
     1: ("ALLOWED ONCE", "#7fd0d3"),
@@ -1388,6 +1390,7 @@ class LiveItem:
     ts: float
     agent: str
     command: str
+    session_id: str = ""
 
 
 
@@ -1521,9 +1524,10 @@ class GuardState:
 
         seeds: list[LiveItem] = []
         for h in entries[:2]:
-            seeds.append(LiveItem(h.get("ts", now_w), "sudo", h.get("command", "")))
+            seeds.append(LiveItem(h.get("ts", now_w), "sudo", h.get("command", ""),
+                                  (h.get("session_id", "") or "")[:8]))
         if not seeds:
-            seeds.append(LiveItem(now_w, "sudo", cmd))
+            seeds.append(LiveItem(now_w, "sudo", cmd, self.current.session_id[:8]))
         self.live = seeds
 
     def _ai_lookup(self, cmd: str, cwd: str, item: AlertItem) -> None:
@@ -2220,22 +2224,22 @@ def _draw_alert_card(cr, item: AlertItem, alert_mono: float, now: float,
         _text(cr, cx0 + 27.0, chip_y + 15.0, fnd.reason, SANS, 14.5, MEDIUM, "#f1f4f7", cy=True)
         cx0 += cw + 10.0
 
-    # ── AI explanation for unclassified commands (arrives async) ─────────
+    # ── AI explanation (async; wrapped across multiple lines, never ellipsized) ──
     if getattr(item, "ai_state", ""):
-        ay = 250.0 if row == 0 else 288.0
-        _text(cr, 24.0, ay, "AI EXPLAIN", SANS, 13, BOLD, "#929faf", spacing=1.4, cy=True)
+        top = 234.0 if row == 0 else 272.0
+        _text(cr, 24.0, top + 8.0, "AI EXPLAIN", SANS, 13, BOLD, "#929faf", spacing=1.4, cy=True)
         if item.ai_state == "pending":
             msg, mcol = "asking DeepSeek what this command does…", "#8b98a8"
         elif item.ai_state == "error":
             msg, mcol = item.ai_text or "lookup failed", "#d99a5e"
         else:
             msg, mcol = item.ai_text, "#dbe7f3"
-        _text(cr, 24.0 + 104.0, ay, msg, SANS, 13.5, MEDIUM, mcol,
-              width=W - 48.0 - 104.0, ellipsize=True, cy=True)
+        _text(cr, 24.0 + 104.0, top, msg, SANS, 13.5, MEDIUM, mcol,
+              width=W - 48.0 - 104.0, ellipsize=False, cy=False)
 
     # ── footer: hairline + password field + Enter/Esc buttons ────────────
-    cr.move_to(24.0, 313.0)
-    cr.line_to(W - 24.0, 313.0)
+    cr.move_to(24.0, 343.0)
+    cr.line_to(W - 24.0, 343.0)
     cr.set_source_rgba(1, 1, 1, 0.065)
     cr.set_line_width(1.0)
     cr.stroke()
@@ -2244,11 +2248,11 @@ def _draw_alert_card(cr, item: AlertItem, alert_mono: float, now: float,
         bw_allow = 12.0 + max(20.0, _measure(cr, "↵", MONO, 13, BOLD) + 12.0) + 9.0 + _measure(cr, "Allow", SANS, 14, BOLD) + 15.0
         x_deny = W - 24.0 - bw_deny
         x_allow = x_deny - 10.0 - bw_allow
-        _draw_password_field(cr, 24.0, 326.0, x_allow - 10.0 - 24.0, 38.0, now)
-        _draw_action_button(cr, x_allow, 326.0, 38.0, "↵", "Allow", "allow")
-        _draw_action_button(cr, x_deny, 326.0, 38.0, "esc", "Deny", "deny")
+        _draw_password_field(cr, 24.0, 356.0, x_allow - 10.0 - 24.0, 38.0, now)
+        _draw_action_button(cr, x_allow, 356.0, 38.0, "↵", "Allow", "allow")
+        _draw_action_button(cr, x_deny, 356.0, 38.0, "esc", "Deny", "deny")
     else:
-        _text(cr, 24.0, 345.0, "archived prompt", SANS, 13, MEDIUM, "#768393", cy=True)
+        _text(cr, 24.0, 375.0, "archived prompt", SANS, 13, MEDIUM, "#768393", cy=True)
     cr.restore()
 
 
@@ -2263,7 +2267,7 @@ def _draw_decision_overlay(cr, S: GuardState, sx: float, sy: float, sw: float, s
     lw = _measure(cr, label, SANS, 13, BOLD, spacing=0.7)
     sw_ = _measure(cr, suffix, SANS, 13, MEDIUM)
     total = 13.0 + 7.0 + 8.0 + lw + 10.0 + 6.0 + 6.0 + sw_ + 14.0
-    cy = sy + 345.0
+    cy = sy + 375.0
     cx = sx + sw - 24.0 - total
     _rr(cr, cx, cy - 15.0, total, 30.0, 15.0)
     cr.set_source_rgba(*hex_rgb("#12151a"), 0.94)
@@ -2291,7 +2295,7 @@ def _draw_decision_overlay(cr, S: GuardState, sx: float, sy: float, sw: float, s
 def _draw_alert_region(cr, S: GuardState, now: float) -> None:
     cur = S.current
     cr.save()
-    cr.rectangle(8.0, 68.0, 964.0, 412.0)
+    cr.rectangle(8.0, 68.0, 964.0, 442.0)
     cr.clip()
     if cur is None:
         cr.restore()
@@ -2353,10 +2357,7 @@ def _row_markup(item: AlertItem) -> str:
         pos = e
     if pos < len(cmd):
         parts.append(xml_escape(cmd[pos:]))
-    pre = ""
-    if item.session_id:
-        pre = f'<span foreground="#7fd0d3" weight="bold">@{xml_escape(item.session_id[:8])}</span>  '
-    return pre + '<span foreground="#dfe5ec">' + "".join(parts) + "</span>"
+    return '<span foreground="#dfe5ec">' + "".join(parts) + "</span>"
 
 
 def _draw_history_row(cr, item: AlertItem, y_top: float, newest: bool, flash: float) -> None:
@@ -2399,6 +2400,9 @@ def _draw_history_row(cr, item: AlertItem, y_top: float, newest: bool, flash: fl
           {"critical": "CRITICAL", "warn": "WARN", "clean": "CLEAN"}[sev], SANS, 13, BOLD, hi,
           spacing=0.7, anchor="center", cy=True)
 
+    _text(cr, COL_SESS_X, cy, item.session_id[:8] if item.session_id else "—", MONO, 12,
+          MEDIUM, "#73c6c9" if item.session_id else "#5f6c7c",
+          width=COL_SESS_W, ellipsize=True, cy=True)
     _text(cr, COL_CMD_X, cy, _row_markup(item), MONO, 15, MEDIUM, "#dfe5ec", markup=True,
           width=COL_CMD_W, ellipsize=True, cy=True)
     reason = item.analysis.findings[0].reason if item.analysis.findings else ""
@@ -2434,7 +2438,7 @@ def _draw_recent_header(cr, S: GuardState) -> None:
     cr.set_line_width(1.0)
     cr.stroke()
     for label, x in (("TIME", COL_TIME_X), ("AGENT", COL_AGENT_X), ("SEVERITY", COL_PILL_X + 4.0),
-                     ("COMMAND", COL_CMD_X), ("REASON", COL_REASON_X)):
+                     ("SESSION", COL_SESS_X), ("COMMAND", COL_CMD_X), ("REASON", COL_REASON_X)):
         _text(cr, x, COLHEAD_CY, label, SANS, 13, BOLD, "#7a8796", spacing=0.95, cy=True)
     cr.restore()
 
@@ -2542,7 +2546,7 @@ def _draw_live_content(cr, S: GuardState, now: float) -> None:
         def natural(it):
             aw = min(_measure(c, it.agent, SANS, 13, MEDIUM), 96.0)
             cw = _measure(c, it.command, MONO, 14, MEDIUM)
-            return 73.0 + aw + 8.0 + cw, aw
+            return 73.0 + 72.0 + aw + 8.0 + cw, aw
 
         n0, aw0 = natural(items[0])
         gap = 0.0
@@ -2564,8 +2568,10 @@ def _draw_live_content(cr, S: GuardState, now: float) -> None:
             acol = "#a3afbd" if newest else "#8996a5"
             ccol = "#93a0b0" if newest else "#7d8a99"
             _text(c, ix, cy, time.strftime("%H:%M:%S", time.localtime(it.ts)), MONO, 13, MEDIUM, tcol, cy=True)
-            ax = ix + 73.0
-            aw_draw = min(aw, max(18.0, colw - 73.0 - 8.0 - 30.0))
+            _text(c, ix + 73.0, cy, ("@" + it.session_id) if it.session_id else "—", MONO, 12,
+                  MEDIUM, "#73c6c9" if it.session_id else "#5f6c7c", cy=True)
+            ax = ix + 73.0 + 72.0
+            aw_draw = min(aw, max(18.0, colw - 73.0 - 72.0 - 8.0 - 30.0))
             _text(c, ax, cy, it.agent, SANS, 13, MEDIUM, acol, width=aw_draw, ellipsize=True, cy=True)
             cx = ax + aw_draw + 8.0
             _text(c, cx, cy, it.command, MONO, 14, MEDIUM, ccol,
