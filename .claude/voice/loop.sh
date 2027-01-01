@@ -185,20 +185,27 @@ capture() {
                 pt=${CLAUDE_VOICE_PROB_CONTINUE:-0.10}
             else
                 pt=${CLAUDE_VOICE_PROB_START:-0.35}
-                [ -f "$HOME/.claude/voice-speaking" ] && pt=${CLAUDE_VOICE_PROB_SPEAKING:-0.25}
+                [ -f "$HOME/.claude/voice-speaking" ] && pt=${CLAUDE_VOICE_PROB_SPEAKING:-0.20}
             fi
             voiced=$(awk -v p="$prob" -v t="$pt" 'BEGIN{print (p>=t)?1:0}')
         else
             voiced=$(awk -v m="$rms" -v t="$TH" 'BEGIN{print (m>t)?1:0}')
         fi
         # TTS playback guard: AEC needs a moment to converge (~0.7s) and leaves a small residual;
-        # ignore that short window, but keep barge-in sensitive for normal-volume speech.
+        # ignore that short window, but loud near-end speech bypasses the VAD threshold and grace.
         spk_on=0; [ -f "$HOME/.claude/voice-speaking" ] && spk_on=1
+        loud=0
+        if [ "$spk_on" -eq 1 ] && [ "$speech" -eq 0 ] && awk -v m="${rms:-0}" -v t="${CLAUDE_VOICE_BARGE_RMS:-0.03}" 'BEGIN{exit !(m>=t)}'; then
+            voiced=1; loud=1
+        fi
         if [ "$voiced" -eq 1 ] && [ "$speech" -eq 0 ] && [ "$spk_on" -eq 1 ] && [ -n "$(find "$HOME/.claude/voice-speaking" -mmin -0.012 -print -quit 2>/dev/null)" ]; then
-            voiced=0
+            # AEC grace window; only a real scream (>=0.06) may break through it.
+            if [ "$loud" -eq 0 ] || ! awk -v m="${rms:-0}" -v t="${CLAUDE_VOICE_BARGE_HARD_RMS:-0.06}" 'BEGIN{exit !(m>=t)}'; then
+                voiced=0
+            fi
         fi
         minrms=${CLAUDE_VOICE_MIN_ONSET_RMS:-0.012}
-        [ "$spk_on" -eq 1 ] && minrms=${CLAUDE_VOICE_MIN_ONSET_RMS_SPEAKING:-0.010}
+        [ "$spk_on" -eq 1 ] && minrms=${CLAUDE_VOICE_MIN_ONSET_RMS_SPEAKING:-0.008}
         if [ "$voiced" -eq 1 ] && [ "$speech" -eq 0 ] && ! awk -v m="${rms:-0}" -v t="$minrms" 'BEGIN{exit !(m>=t)}'; then
             voiced=0
         fi
@@ -206,11 +213,14 @@ capture() {
         if [ "$voiced" -eq 1 ]; then
             quiet_since=""
             if [ "$speech" -eq 0 ]; then
-                # debounce onset: a sharp transient (door bang, click) lasts 1-2 polls and is ignored;
-                # only sustained voiced frames (default 3, ~0.4s) start a turn / pause TTS.
+                # Mute/pause playback on the very first voiced frame so a barge-in silences Claude
+                # immediately; if it was a blip, the next unvoiced poll resumes playback below.
+                [ "$spk_on" -eq 1 ] && pause_tts
                 [ "$vrun" -eq 0 ] && onset=$(( sz > BLK*2 ? sz - BLK*2 : 0 ))
                 vrun=$(( vrun + 1 ))
-                if [ "$vrun" -ge ${CLAUDE_VOICE_ONSET_FRAMES:-3} ]; then
+                onset_frames=${CLAUDE_VOICE_ONSET_FRAMES:-3}
+                [ "$spk_on" -eq 1 ] && onset_frames=${CLAUDE_VOICE_ONSET_FRAMES_SPEAKING:-2}
+                if [ "$vrun" -ge "$onset_frames" ]; then
                     speech=1; start=$onset; CAP_SAMPLES=$vrun; PARLAST=0; quiet=0; vrun=0
                     pause_tts   # sustained speech: silence the reply
                     beep        # audible "listening" cue
@@ -230,6 +240,8 @@ capture() {
         elif [ "$speech" -eq 1 ]; then
             quiet=$(( quiet + 1 ))
         else
+            # Short blip while playback was pre-paused: resume the reply immediately.
+            if [ "$CAP_PAUSED" -eq 1 ]; then resume_tts; fi
             vrun=0
         fi
         # confirmed interruption after ~0.5s of continuous speech — keys, fans and clicks get ignored.

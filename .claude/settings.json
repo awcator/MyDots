@@ -105,7 +105,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/inline_edit_guard.py",
+            "command": "~/.claude/hooks/inline_edit_guard",
             "timeout": 5
           }
         ]
