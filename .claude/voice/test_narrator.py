@@ -46,6 +46,48 @@ class NarratorTests(unittest.TestCase):
                 {'type': 'text', 'text': 'All done now.'}]}}))
         self.assertEqual(ev, [{'type': 'final'}])
 
+    def test_parse_thinking_block(self):
+        ev = n.parse_line(line({'type': 'assistant', 'isSidechain': False,
+            'message': {'stop_reason': 'tool_use', 'content': [
+                {'type': 'thinking', 'thinking': 'The user wants the largest folder checked first.'},
+                {'type': 'tool_use', 'name': 'Bash', 'input': {'description': 'Scan home'}}]}}))
+        self.assertEqual(ev[0]['type'], 'thinking')
+        self.assertIn('largest folder', ev[0]['text'])
+        self.assertEqual(ev[1]['type'], 'tool')
+
+    def test_summarize_thinking_shortened(self):
+        longt = 'First sentence about the plan. ' + 'More detail follows here. ' * 30
+        out = n.summarize_thinking(longt)
+        self.assertLessEqual(len(out), 265)
+        self.assertTrue(out.startswith('First sentence'))
+
+    def test_run_speaks_thinking_instead_of_tool_ack(self):
+        fd, tp = tempfile.mkstemp(suffix='.jsonl'); os.close(fd)
+        vo = tempfile.NamedTemporaryFile(delete=False); vo.close()
+        spoken = []
+        old = (n.VOICE_ON, n.PIDFILE, n.narrate)
+        n.VOICE_ON = vo.name; n.PIDFILE = tempfile.mktemp(); n.narrate = lambda text, timeout=120: spoken.append(text) or True
+        try:
+            with open(tp, 'w') as f:
+                f.write(line({'type': 'assistant', 'isSidechain': False,
+                              'message': {'stop_reason': 'tool_use', 'content': [
+                                  {'type': 'thinking', 'thinking': 'Let me inspect the disk usage first.'},
+                                  {'type': 'tool_use', 'name': 'Bash', 'input': {'description': 'Scan home'}}]}}) + '\n')
+                f.write(line({'type': 'assistant', 'isSidechain': False,
+                              'message': {'stop_reason': 'end_turn', 'content': [
+                                  {'type': 'text', 'text': 'Final.'}]}}) + '\n')
+            n.run(tp, 0)
+        finally:
+            n.VOICE_ON, n.PIDFILE, n.narrate = old
+            try: os.unlink(tp)
+            except OSError: pass
+            try: os.unlink(vo.name)
+            except OSError: pass
+        self.assertEqual(len(spoken), 1)
+        self.assertIn("I'm thinking:", spoken[0])
+        self.assertIn('disk usage', spoken[0])
+        self.assertNotIn("I'm on it", spoken[0])
+
     def test_parse_intermediate_text(self):
         ev = n.parse_line(line({'type': 'assistant', 'isSidechain': False,
             'message': {'role': 'assistant', 'stop_reason': None, 'content': [

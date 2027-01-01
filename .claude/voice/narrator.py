@@ -55,6 +55,21 @@ def clean_text(t):
     return re.sub(r'\s+', ' ', t).strip()
 
 
+def summarize_thinking(text, limit=260):
+    """Short spoken version of a thinking block (first sentence(s) up to limit chars)."""
+    t = clean_text(text)
+    if len(t) <= limit:
+        return t
+    out = ''
+    for sent in re.split(r'(?<=[.!?])\s+', t):
+        if out and len(out) + 1 + len(sent) > limit:
+            break
+        out = (out + ' ' + sent).strip() if out else sent
+    if not out:
+        out = t[:limit - 1].rstrip() + '…'
+    return out
+
+
 def parse_line(line):
     """Return events from one transcript JSONL line: text / tool / final."""
     events = []
@@ -75,7 +90,11 @@ def parse_line(line):
     for x in content:
         if not isinstance(x, dict):
             continue
-        if x.get('type') == 'text':
+        if x.get('type') == 'thinking':
+            th = (x.get('thinking') or '').strip()
+            if len(th) >= 12:
+                events.append({'type': 'thinking', 'text': th})
+        elif x.get('type') == 'text':
             txt = (x.get('text') or '').strip()
             if len(txt) >= 12:
                 events.append({'type': 'text', 'text': txt})
@@ -144,6 +163,13 @@ def run(tp, offset):
                             if key not in spoken_texts and narrate(txt):
                                 spoken_texts.add(key)
                                 last_narrate = time.time()
+                        elif ev['type'] == 'thinking':
+                            summary = summarize_thinking(ev['text'])
+                            key = hash('think:' + re.sub(r'\s+', ' ', summary))
+                            if key not in spoken_texts and narrate(f"I'm thinking: {summary}"):
+                                spoken_texts.add(key)
+                                last_narrate = time.time()
+                                first_tool = True   # thinking already served as the immediate update
                         elif ev['type'] == 'tool':
                             last_desc = ev['desc']
                             if not first_tool:
