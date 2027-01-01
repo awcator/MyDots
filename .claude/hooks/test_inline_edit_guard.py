@@ -64,11 +64,55 @@ class InlineEditGuardTests(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertIsNone(g.detect(cmd), cmd)
 
+    def test_blocks_shell_redirection_writes(self):
+        for cmd in [
+            "echo foo > /tmp/guardtest.txt",
+            "echo foo >> file.py",
+            "printf x >file",
+            "cat a > b.py",
+            "echo x 2> err.log",
+            "echo x &> out.txt",
+            "echo x > 'my file.txt'",
+            "echo x | tee file.py",
+            "tee -a notes.md",
+            "cat <<EOF > file.py\nfoo\nEOF",
+            "bash -c 'echo x > out.txt'",
+        ]:
+            with self.subTest(cmd=cmd):
+                self.assertIsNotNone(g.detect(cmd), cmd)
+
+    def test_allows_safe_redirections_and_mentions(self):
+        for cmd in [
+            "cmd 2>/dev/null",
+            "cmd >/dev/null 2>&1",
+            "cmd >/dev/null 2>&1 | tee /dev/null",
+            "cmd 2>&1",
+            "cmd >&2",
+            "cmd 2>&-",
+            "cmd &>/dev/null",
+            "cmd >/dev/stdout",
+            "cmd >/dev/stderr",
+            "cmd >/dev/fd/2",
+            "cmd >/proc/self/fd/1",
+            "cmd >/dev/tty",
+            "cmd >/dev/zero",
+            "echo 'foo > bar'",
+            'echo "a >> b"',
+            "echo hi # > /tmp/nope",
+            "cat < input.txt",
+            "echo x | tee /dev/null",
+            "python3 - <<'PY'\nif 5 > 3:\n    print('ok')\nPY",
+        ]:
+            with self.subTest(cmd=cmd):
+                self.assertIsNone(g.detect(cmd), cmd)
+
     def test_marker_allows_everything(self):
         for cmd in [
             "sed -i 's/a/b/' file.py # I_READ_THE_CODE",
             """python3 -c "open('file.py','w').write('x')" # I_READ_THE_CODE""",
             """python3 -c "open('file.py','w').write('x')  # I_READ_THE_CODE" """,
+            "echo foo > /tmp/guardtest.txt # I_READ_THE_CODE",
+            "echo x | tee file.py # I_READ_THE_CODE",
         ]:
             with self.subTest(cmd=cmd):
                 self.assertIsNone(g.detect(cmd), cmd)

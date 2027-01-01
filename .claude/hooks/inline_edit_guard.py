@@ -252,9 +252,153 @@ def regex_modifies(code):
     return False
 
 
+DEV_TARGETS = {
+    '/dev/null', '/dev/stdin', '/dev/stdout', '/dev/stderr', '/dev/tty', '/dev/zero',
+}
+HEREDOC_DELIM_RE = re.compile(r'<<-?\s*[\'"]?([A-Za-z_][A-Za-z0-9_]*)[\'"]?')
+
+
+def strip_heredoc_bodies(command):
+    """Drop heredoc body lines so redirect/comment scanning skips them."""
+    out, delim = [], None
+    for line in command.splitlines(keepends=True):
+        if delim is not None:
+            if line.strip() == delim:
+                delim = None
+            continue
+        out.append(line)
+        # A heredoc opener can appear after the command and another redirect.
+        m = HEREDOC_DELIM_RE.search(line)
+        if m and '<<<' not in line[m.start():m.start() + 3]:
+            delim = m.group(1)
+    return ''.join(out)
+
+
+def _read_target(command, i):
+    n = len(command)
+    while i < n and command[i] in ' \t':
+        i += 1
+    if i >= n:
+        return '', i
+    if command[i] == '&':
+        j = i + 1
+        while j < n and (command[j].isdigit() or command[j] == '-'):
+            j += 1
+        if j > i + 1:
+            return command[i:j], j
+    out, quote = [], None
+    while i < n:
+        ch = command[i]
+        if quote:
+            if ch == quote:
+                quote = None
+                i += 1
+                continue
+            out.append(ch)
+            i += 1
+            continue
+        if ch in "'\"":
+            quote = ch
+            i += 1
+            continue
+        if ch == '\\' and i + 1 < n:
+            out.append(command[i + 1])
+            i += 2
+            continue
+        if ch in ' \t\n;|&()<>':
+            break
+        out.append(ch)
+        i += 1
+    return ''.join(out), i
+
+
+def find_redirect_write(command):
+    cmd = strip_heredoc_bodies(command)
+    quote = None
+    escape = False
+    i, n = 0, len(cmd)
+    while i < n:
+        ch = cmd[i]
+        if escape:
+            escape = False
+            i += 1
+            continue
+        if ch == '\\' and quote != "'":
+            escape = True
+            i += 1
+            continue
+        if quote:
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in "'\"":
+            quote = ch
+            i += 1
+            continue
+        if ch == '#':
+            j = cmd.find('\n', i)
+            i = n if j < 0 else j + 1
+            continue
+        op = None
+        after = i + 1
+        if ch == '>' and i + 1 < n:
+            nxt = cmd[i + 1]
+            if nxt == '>':
+                op, after = '>>', i + 2
+            elif nxt == '|':
+                op, after = '>|', i + 2
+            elif nxt == '&':
+                op, after = '>&', i + 2
+            elif nxt == '(':
+                i += 2  # process substitution >(...)
+                continue
+            else:
+                op = '>'
+        elif ch == '>' and i + 1 == n:
+            op = '>'
+        elif ch == '&' and i + 1 < n and cmd[i + 1] == '>':
+            if i + 2 < n and cmd[i + 2] == '>':
+                op, after = '&>>', i + 3
+            else:
+                op, after = '&>', i + 2
+        elif ch == '<' and i + 1 < n and cmd[i + 1] == '>':
+            op, after = '<>', i + 2
+        if not op:
+            i += 1
+            continue
+        target, ni = _read_target(cmd, after)
+        i = max(ni, i + 1)
+        if not target or target.startswith('&') and target[1:].isdigit():
+            continue
+        if op == '>&' and (target.isdigit() or target == '-'):
+            continue
+        if target in DEV_TARGETS or target.startswith('/dev/fd/') or target.startswith('/proc/self/fd/'):
+            continue
+        return f'shell redirection write ({op} {target})'
+    return None
+
+
+def find_tee_write(command):
+    for seg in split_segments(command):
+        tokens = tokenize(seg)
+        for idx, tok in enumerate(tokens):
+            if os.path.basename(tok) == 'tee' and is_command_position(tokens, idx):
+                files = [t for t in tokens[idx + 1:] if not t.startswith('-') and t not in DEV_TARGETS]
+                if files:
+                    return 'tee file write'
+    return None
+
+
 def detect(command, depth=0):
     if not command or MARKER_RE.search(command):
         return None
+    redirect = find_redirect_write(command)
+    if redirect:
+        return redirect
+    tee = find_tee_write(command)
+    if tee:
+        return tee
     for seg in split_segments(command):
         tokens = tokenize(seg)
         for idx, tok in enumerate(tokens):
