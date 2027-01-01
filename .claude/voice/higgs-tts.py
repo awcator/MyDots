@@ -400,6 +400,8 @@ def expand_units(s):
         (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(kb|mb|gb|tb)\b', None, None),
         (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(k|m|g|t)hz\b', None, None),
         (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*hz\b', 'hertz', 'hertz'),
+        # power (W is unambiguous after a number; 33.6 W -> 33.6 watts)
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(w|watts?)\b', 'watt', 'watts'),
         # distance / mass / volume
         (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(km)\b', 'kilometer', 'kilometers'),
         (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(cm)\b', 'centimeter', 'centimeters'),
@@ -436,6 +438,12 @@ def expand_units(s):
     s = re.sub(r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*([kmgt]hz)\b',
                repl_unit({'khz': ('kilohertz', 'kilohertz'), 'mhz': ('megahertz', 'megahertz'),
                           'ghz': ('gigahertz', 'gigahertz'), 'thz': ('terahertz', 'terahertz')}), s, flags=re.I)
+    s = re.sub(r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(kw|kilowatts?)\b',
+               repl_unit({'kw': ('kilowatt', 'kilowatts')}), s, flags=re.I)
+    s = re.sub(r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(mw|megawatts?)\b',
+               repl_unit({'mw': ('megawatt', 'megawatts')}), s, flags=re.I)
+    s = re.sub(r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(gw|gigawatts?)\b',
+               repl_unit({'gw': ('gigawatt', 'gigawatts')}), s, flags=re.I)
     for pat, sing, plur in rules:
         if sing is None:
             continue

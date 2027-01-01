@@ -307,6 +307,11 @@ class NormalizeTests(unittest.TestCase):
         out = h.normalize_text('Download 500MB at 100Mbps on 2.4GHz WiFi with 1GB RAM.')
         self.assertEqual(out, 'Download 500 megabytes at 100 megabits per second on 2.4 gigahertz WiFi with 1 gigabyte RAM.')
 
+    def test_units_power(self):
+        self.assertEqual(h.normalize_text('GPU draws 33.6 W at 930 MHz.'), 'GPU draws 33.6 watts at 930 megahertz.')
+        self.assertEqual(h.normalize_text('The supply is 2 kW and 1.5 MW.'), 'The supply is 2 kilowatts and 1.5 megawatts.')
+        self.assertEqual(h.normalize_text('1 watt and 5 watts'), '1 watt and 5 watts')
+
     def test_units_distance_mass_volume_temp_percent(self):
         out = h.normalize_text('Run 5km, weigh 250g of sugar, drink 500ml, 25°C, 50% done.')
         self.assertIn('5 kilometers', out)
