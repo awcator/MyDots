@@ -11,7 +11,8 @@ touch "$HOME/.claude/voice-done"   # marks "reply finished" for hands-free loop
 IN=$(cat)
 TXT=$(printf '%s' "$IN" | jq -r '.last_assistant_message // empty' 2>/dev/null)
 [ -n "$TXT" ] || exit 0
-# Stop the short acknowledgement if it is still speaking before the final reply.
+# Stop the progress narrator (and any update it is speaking) before the final reply.
+pkill -f 'voice/narrator.py run' 2>/dev/null || true
 pkill -f 'voice/higgs-tts.py speak' 2>/dev/null || true
 pkill -KILL -x paplay 2>/dev/null || true
 # drop fenced code blocks; keep short inline-code words (<=50 chars, e.g. CLAUDE_VOICE_MAX_CHARS) and drop long inline code
@@ -28,6 +29,10 @@ if [ ${#TXT} -gt "$MAXCH" ]; then
         TXT="${CUT}…"
     fi
 fi
+
+# When several Claude sessions are active, say which conversation this reply is from.
+PREFIX=$(printf '%s' "$IN" | python3 "$HOME/.claude/voice/session_context.py" prefix 2>/dev/null || true)
+[ -n "$PREFIX" ] && TXT="${PREFIX}${TXT}"
 
 EC=${CLAUDE_VOICE_SINK:-claude_ec_sink}
 pactl list short sinks 2>/dev/null | grep -q "$EC" || pactl load-module module-echo-cancel \
