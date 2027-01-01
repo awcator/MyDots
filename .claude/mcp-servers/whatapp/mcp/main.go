@@ -17,8 +17,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -204,23 +206,20 @@ func run() error {
 	)
 	s.AddTool(sendFileTool, handleSendFile)
 
-
 	// 4. call
 	callTool := mcp.NewTool("call",
 		mcp.WithDescription(
-			"Call the operator (rings ~30s). Give `text` (local emotional TTS, voice Nova) or "+
-				"an `audio` file. They can't see your screen, so make it a REAL, interesting "+
-				"call: a vivid scene with story and specifics, not a one-liner. "+
-				"HARD LIMIT: 30 words max, audio clipped to 15 seconds; text is truncated "+
-				"and quote marks stripped automatically. No double quotes in the text. "+
-				"Inline mood tags render as real sounds/tones — use 2-3 per call, varied, "+
-				"where a human would react: "+
-				"[whispering] [sigh] [groan] [crying] [sniff] [laugh] [chuckle] [gasp] "+
-				"[surprised] [happy] [angry] [fear] [sarcastic] [dramatic] [narration] "+
-				"[advertisement] [shush] [cough] [clear throat]. "+
-				"Intimate: [whispering]/[sigh]/[groan]. Celebratory: [happy]/[laugh]. "+
-				"Write short sentences with real punctuation — long run-ons render fast and "+
-				"flat. Renders before it dials."),
+			"Call the operator (rings ~30s). Give `text` (local Higgs v3 TTS, Monika clone) or "+
+				"an `audio` file. They can't see your screen: make it a REAL, vivid scene with "+
+				"story and specifics, not a one-liner. "+
+				"HARD LIMIT: 30 words max (tags excluded), audio clipped to 15s; quotes stripped. "+
+				"Prefer native tags at sentence start: <|emotion:elation|> <|emotion:amusement|> "+
+				"<|emotion:affection|> <|emotion:sadness|> <|emotion:anger|> <|emotion:fear|> "+
+				"<|emotion:surprise|> <|emotion:contemplation|>, <|style:singing|>/<|style:whispering|>/"+
+				"<|style:shouting|>, <|prosody:expressive_high|>/<|prosody:pitch_high|>/"+
+				"<|prosody:speed_fast|>/<|prosody:pause|>, <|sfx:laughter|>Haha, <|sfx:sigh|>Ahh, "+
+				"<|sfx:cough|>Ahem. Bracket tags like [laugh] or [whispering] auto-translate. "+
+				"Short sentences with real punctuation. Renders before dialing."),
 		mcp.WithString("text",
 			mcp.Description("Spoken text; all 19 mood/emotion tags available (see tool description). Takes precedence over `audio`."),
 		),
@@ -234,7 +233,9 @@ func run() error {
 		audio, _ := args["audio"].(string)
 		if text, _ := args["text"].(string); text != "" {
 			ttsBin := resolveTTSBin(waDir)
-			path, err := generateSpeech(ctx, ttsBin, ttsVoice, sanitizeCallText(text), os.TempDir())
+			ttsCtx, cancel := context.WithTimeout(ctx, 100*time.Second)
+			defer cancel()
+			path, err := generateSpeech(ttsCtx, ttsBin, ttsVoice, sanitizeCallText(text), os.TempDir())
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}
@@ -255,15 +256,23 @@ func run() error {
 	return server.ServeStdio(s)
 }
 
+var nativeTagRE = regexp.MustCompile(`<\|[^|>]*\|>`)
+
 // sanitizeCallText strips quote marks and caps the spoken text at 30 words,
-// since the call audio must stay short. Mood tags count as words.
+// since the call audio must stay short. Native <|...|> tags don't count.
 func sanitizeCallText(text string) string {
 	text = strings.NewReplacer(`"`, "", "“", "", "”", "", "„", "", "«", "", "»", "").Replace(text)
-	words := strings.Fields(text)
-	if len(words) > 30 {
-		words = words[:30]
+	out, spoken := []string{}, 0
+	for _, w := range strings.Fields(text) {
+		if spoken >= 30 {
+			break
+		}
+		out = append(out, w)
+		if nativeTagRE.ReplaceAllString(w, "") != "" {
+			spoken++
+		}
 	}
-	return strings.Join(words, " ")
+	return strings.Join(out, " ")
 }
 
 // clipAudio trims an audio file to at most maxSec seconds with a short fade

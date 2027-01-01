@@ -6,6 +6,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('higgs_tts', HERE / 'higgs-tts.py')
@@ -326,6 +327,113 @@ class NormalizeTests(unittest.TestCase):
         self.assertIn('cats and dogs', out)
         self.assertIn('as soon as possible', out)
         self.assertIn('for your information', out)
+
+
+class RequestChunkTests(unittest.TestCase):
+    def test_request_chunk_times_out_and_releases_lock(self):
+        import socket, struct, threading, fcntl
+        srv = socket.socket()
+        srv.bind(('127.0.0.1', 0))
+        srv.listen(1)
+        port = srv.getsockname()[1]
+        conns = []
+
+        def stall():
+            c, _ = srv.accept()
+            conns.append(c)
+            time.sleep(1.0)
+
+        t = threading.Thread(target=stall, daemon=True)
+        t.start()
+        with tempfile.TemporaryDirectory() as d:
+            orig = (h.PORT, h.D, h.REQUEST_LOCK, h.HIGGS_TIMEOUT)
+            h.PORT, h.D, h.HIGGS_TIMEOUT = port, d, 0.2
+            h.REQUEST_LOCK = os.path.join(d, 'higgs-request.lock')
+            try:
+                start = time.time()
+                with self.assertRaises(RuntimeError) as cm:
+                    h.request_chunk('hi', lambda _: None)
+                self.assertIn('timed out', str(cm.exception))
+                self.assertLess(time.time() - start, 0.9)
+                with open(h.REQUEST_LOCK, 'w') as lf:
+                    fcntl.flock(lf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.flock(lf, fcntl.LOCK_UN)
+            finally:
+                h.PORT, h.D, h.REQUEST_LOCK, h.HIGGS_TIMEOUT = orig
+                for c in conns:
+                    c.close()
+                srv.close()
+
+    def test_request_chunk_times_out_waiting_for_lock(self):
+        import fcntl
+        with tempfile.TemporaryDirectory() as d:
+            orig = (h.D, h.REQUEST_LOCK, h.HIGGS_TIMEOUT)
+            h.D, h.REQUEST_LOCK, h.HIGGS_TIMEOUT = d, os.path.join(d, 'req.lock'), 0.2
+            try:
+                with open(h.REQUEST_LOCK, 'w') as held:
+                    fcntl.flock(held, fcntl.LOCK_EX)
+                    start = time.time()
+                    with self.assertRaises(RuntimeError) as cm:
+                        h.request_chunk('hi', lambda _: None)
+                    self.assertIn('timed out', str(cm.exception))
+                    self.assertLess(time.time() - start, 0.9)
+            finally:
+                h.D, h.REQUEST_LOCK, h.HIGGS_TIMEOUT = orig
+
+    def _cleanup_env(self, d, live_on):
+        voice = os.path.join(d, 'voice-on')
+        if live_on:
+            open(voice, 'w').close()
+        return (h.VOICE_ON, h.D, h.REQUEST_LOCK, h.port_open, h.unload_server), voice
+
+    def test_cleanup_skips_when_live_on(self):
+        with tempfile.TemporaryDirectory() as d:
+            orig, voice = self._cleanup_env(d, live_on=True)
+            h.VOICE_ON = voice
+            h.D = d
+            h.REQUEST_LOCK = os.path.join(d, 'req.lock')
+            try:
+                with mock.patch.object(h, 'port_open', return_value=True), \
+                        mock.patch.object(h, 'unload_server') as unload:
+                    h.cleanup_if_not_live()
+                self.assertFalse(unload.called)
+            finally:
+                h.VOICE_ON, h.D, h.REQUEST_LOCK, h.port_open, h.unload_server = orig
+
+    def test_cleanup_unloads_when_live_off(self):
+        import fcntl
+        with tempfile.TemporaryDirectory() as d:
+            orig, voice = self._cleanup_env(d, live_on=False)
+            h.VOICE_ON = voice
+            h.D = d
+            h.REQUEST_LOCK = os.path.join(d, 'req.lock')
+            try:
+                with mock.patch.object(h, 'port_open', return_value=True), \
+                        mock.patch.object(h, 'unload_server') as unload:
+                    h.cleanup_if_not_live()
+                self.assertEqual(unload.call_count, 1)
+                with open(h.REQUEST_LOCK, 'w') as lf:
+                    fcntl.flock(lf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.flock(lf, fcntl.LOCK_UN)
+            finally:
+                h.VOICE_ON, h.D, h.REQUEST_LOCK, h.port_open, h.unload_server = orig
+
+    def test_cleanup_skips_when_request_lock_busy(self):
+        import fcntl
+        with tempfile.TemporaryDirectory() as d:
+            orig, voice = self._cleanup_env(d, live_on=False)
+            h.VOICE_ON = voice
+            h.D = d
+            h.REQUEST_LOCK = os.path.join(d, 'req.lock')
+            try:
+                with open(h.REQUEST_LOCK, 'w') as held:
+                    fcntl.flock(held, fcntl.LOCK_EX)
+                    with mock.patch.object(h, 'port_open', return_value=True), \
+                            mock.patch.object(h, 'unload_server') as unload:
+                        h.cleanup_if_not_live()
+                    self.assertFalse(unload.called)
+            finally:
+                h.VOICE_ON, h.D, h.REQUEST_LOCK, h.port_open, h.unload_server = orig
 
 
 if __name__ == '__main__':

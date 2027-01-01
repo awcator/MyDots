@@ -1,0 +1,37 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a6aa55f..f040ad9 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -63,7 +63,9 @@ target_compile_features(higgs_server PRIVATE cxx_std_17)
+ target_link_libraries(higgs_server PRIVATE higgs_tts_lib)
+ if(NOT MSVC)
+     target_compile_options(higgs_server PRIVATE -O3)
+-    target_link_libraries(higgs_server PRIVATE ws2_32)
++    if(WIN32)
++        target_link_libraries(higgs_server PRIVATE ws2_32)
++    endif()
+ endif()
+ 
+ # ── higgs_tts DLL (C ABI for C# P/Invoke) ──────────────────────────────────
+diff --git a/src/higgs_server.cpp b/src/higgs_server.cpp
+index a796667..999fbe9 100644
+--- a/src/higgs_server.cpp
++++ b/src/higgs_server.cpp
+@@ -68,6 +68,9 @@ static std::vector<int32_t>        g_ref_text_tokens;
+ static std::vector<int32_t>        g_prompt_ids;
+ static int                         g_L_prompt = 0;
+ static std::mutex                  g_mutex;
++// One request at a time: tokenizer/prompt building mutate shared state outside
++// g_mutex, and queuing at the server caused multi-minute client waits.
++static std::mutex                  g_request_mutex;
+ static std::atomic<bool>           g_running{true};
+ 
+ // ── helpers ─────────────────────────────────────────────────────────────────
+@@ -408,6 +411,7 @@ static void handle_client(SOCKET client_fd) {
+     nr = recv(client_fd, &text[0], text_len, MSG_WAITALL);
+     if (nr != text_len) { closesocket(client_fd); return; }
+ 
++    std::lock_guard<std::mutex> request_lock(g_request_mutex);
+     if (g_stream_mode) {
+         // ── streaming protocol ────────────────────────────────────────────
+         if (!synth_one_streaming(text.c_str(), temperature, client_fd)) {

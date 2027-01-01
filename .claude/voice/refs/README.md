@@ -10,5 +10,5 @@ Base previews (ElevenLabs) and cleaned 24 kHz mono references used for local clo
 
 Large binaries are not tracked in git (kept in `~/tts-higgs`):
 - `gguf/higgs-v3-tts-v2.gguf` — 3.3 GB mixed GGUF (attn Q8_0 / FFN Q4_K / codec F16) built from `bosonai/higgs-tts-3-4b`.
-- `HiggsTTS.cpp/build-cu/bin/higgs_server` — CUDA build of https://github.com/Rafa00127/HiggsTTS.cpp.
+- `HiggsTTS.cpp/build-cu/bin/higgs_server` — CUDA build of https://github.com/Rafa00127/HiggsTTS.cpp @ `2faff73`, with local fixes in `docs/higgs-server.patch` (serialize requests with `g_request_mutex`; link `ws2_32` only on Windows). Rebuild: clone, `git apply docs/higgs-server.patch`, `cmake -B build-cu -DGGML_CUDA=ON`, `cmake --build build-cu --config Release -j`.
 - Tokenizer: `gguf/higgs_tts_v3_tokenizer.json` (from HuggingFace `NeemaShioSe/HiggsTTS3.gguf`).

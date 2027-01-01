@@ -105,6 +105,35 @@ class SessionContextTestCase(unittest.TestCase):
         )
         self.assertIsNone(sc.read_title(path))
 
+    def test_read_title_uses_latest_custom_title_over_ai_title(self):
+        path = self.make_file(
+            os.path.join(self.root, "transcript.jsonl"),
+            "\n".join(
+                [
+                    json.dumps({"type": "ai-title", "aiTitle": "AI title"}),
+                    json.dumps({"type": "custom-title", "customTitle": "Hook title"}),
+                    json.dumps({"type": "ai-title", "aiTitle": "Newer AI title"}),
+                    json.dumps({"type": "custom-title", "customTitle": "Renamed"}),
+                ]
+            )
+            + "\n",
+        )
+        self.assertEqual(sc.read_title(path), "Renamed")
+        self.assertEqual(sc.read_custom_title(path), "Renamed")
+
+    def test_read_title_custom_title_wins_even_before_newer_ai_title(self):
+        path = self.make_file(
+            os.path.join(self.root, "transcript.jsonl"),
+            "\n".join(
+                [
+                    json.dumps({"type": "custom-title", "customTitle": "User Rename"}),
+                    json.dumps({"type": "ai-title", "aiTitle": "Newer AI title"}),
+                ]
+            )
+            + "\n",
+        )
+        self.assertEqual(sc.read_title(path), "User Rename")
+
     # --- find_transcript ------------------------------------------------
 
     def test_find_transcript_searches_project_dirs_and_skips_subagents(self):

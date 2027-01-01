@@ -71,15 +71,18 @@ def _iter_lines_reverse(stream, chunk_size=CHUNK_SIZE):
         yield tail
 
 
-def read_title(transcript_path):
-    """Return the latest non-empty top-level aiTitle, or None."""
+def _latest_titles(transcript_path):
+    """Return (latest aiTitle, latest customTitle), skipping empty/malformed rows."""
     path = _safe_path(transcript_path)
     if not path:
-        return None
+        return None, None
+    ai = custom = None
     try:
         with open(path, "rb") as stream:
             for raw_line in _iter_lines_reverse(stream, CHUNK_SIZE):
-                if b"aiTitle" not in raw_line:
+                if ai is not None and custom is not None:
+                    break
+                if b"aiTitle" not in raw_line and b"customTitle" not in raw_line:
                     continue
                 try:
                     record = json.loads(raw_line)
@@ -87,14 +90,28 @@ def read_title(transcript_path):
                     continue
                 if not isinstance(record, dict):
                     continue
-                title = record.get("aiTitle")
-                if isinstance(title, str):
-                    title = title.strip()
-                    if title:
-                        return title
+                if custom is None:
+                    value = record.get("customTitle")
+                    if isinstance(value, str) and value.strip():
+                        custom = value.strip()
+                if ai is None:
+                    value = record.get("aiTitle")
+                    if isinstance(value, str) and value.strip():
+                        ai = value.strip()
     except OSError:
-        return None
-    return None
+        return None, None
+    return ai, custom
+
+
+def read_custom_title(transcript_path):
+    """Return the latest non-empty customTitle, or None."""
+    return _latest_titles(transcript_path)[1]
+
+
+def read_title(transcript_path):
+    """Return the effective session title: latest customTitle, else latest aiTitle."""
+    ai, custom = _latest_titles(transcript_path)
+    return custom or ai
 
 
 def _decode_project_folder(folder):

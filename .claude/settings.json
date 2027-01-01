@@ -178,8 +178,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/voice/narrator.py start 2>/dev/null || true",
+            "command": "[ -f \"$HOME/.claude/voice-on\" ] && ~/.claude/voice/narrator.py start 2>/dev/null || true",
             "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/voice/auto_title.py 2>/dev/null || true",
+            "timeout": 25
           }
         ]
       }

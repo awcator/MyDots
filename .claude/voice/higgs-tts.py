@@ -28,6 +28,10 @@ MIN_FREE_MB = int(os.environ.get('CLAUDE_VOICE_HIGGS_MIN_FREE_MB', '5000'))
 MOOD = os.environ.get('CLAUDE_VOICE_MOOD', 'auto')                    # auto | off
 LAST_USE = f'{D}/higgs-last-use'
 PROMPT_START = f'{D}/prompt-start'
+REQUEST_LOCK = f'{D}/higgs-request.lock'
+HIGGS_TIMEOUT = float(os.environ.get('CLAUDE_VOICE_HIGGS_TIMEOUT', '45'))
+VOICE_ON = f'{HOME}/.claude/voice-on'
+SERVER_PATTERN = 'HiggsTTS.cpp/build-cu/bin/higgs_server --model'
 
 
 def port_open():
@@ -87,7 +91,7 @@ def watchdog():
             except Exception:
                 last = 0
             if time.time() - last >= IDLE:
-                subprocess.run(['pkill', '-f', 'HiggsTTS.cpp/build-cu/bin/higgs_server --model'],
+                subprocess.run(['pkill', '-f', SERVER_PATTERN],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 break
     finally:
@@ -122,6 +126,40 @@ def ensure_server():
                 return
             time.sleep(0.05)
         raise RuntimeError(f'higgs_server did not start (see {D}/higgs-server.log)')
+
+
+def unload_server():
+    """Stop the Higgs server and wait for the port to close (frees GPU VRAM)."""
+    os.makedirs(D, exist_ok=True)
+    with open(f'{D}/higgs-server.lock', 'w') as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        for sig in (None, '-9'):
+            cmd = ['pkill'] + ([sig] if sig else []) + ['-f', SERVER_PATTERN]
+            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            for _ in range(40):
+                if not port_open():
+                    return
+                time.sleep(0.05)
+
+
+def cleanup_if_not_live():
+    """Live conversation off: one-shot synth (WhatsApp call, PTT) unloads the model."""
+    if os.path.exists(VOICE_ON):
+        return
+    try:
+        os.makedirs(D, exist_ok=True)
+        with open(REQUEST_LOCK, 'w') as lockf:
+            try:
+                fcntl.flock(lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return  # another request is active or queued; it will clean up
+            try:
+                if not os.path.exists(VOICE_ON) and port_open():
+                    unload_server()
+            finally:
+                fcntl.flock(lockf, fcntl.LOCK_UN)
+    except Exception:
+        pass
 
 
 PAUSE_TAG = {'slow': '<|prosody:long_pause|>', 'neutral': '<|prosody:pause|>', 'energetic': '<|prosody:pause|>'}
@@ -742,30 +780,65 @@ def recvn(sock, n):
 
 
 def request_chunk(chunk_text, on_pcm, abort_event=None):
-    s = socket.create_connection(('127.0.0.1', PORT), timeout=120)
-    try:
-        payload = chunk_text.encode('utf-8')
-        s.sendall(struct.pack('>If', len(payload), TEMP) + payload)
-        s.settimeout(None)
+    # One in-flight synthesis across all local clients (speak, narrator, wa-call,
+    # synth). Multiple MCP calls plus the live loop used to pile up on the single
+    # server and wait minutes; serialize and bound every request instead.
+    os.makedirs(D, exist_ok=True)
+    deadline = time.monotonic() + HIGGS_TIMEOUT
+    timeout_msg = f'higgs: timed out after {HIGGS_TIMEOUT:g}s'
+    with open(REQUEST_LOCK, 'w') as lockf:
         while True:
             if abort_event is not None and abort_event.is_set():
                 raise StreamAbort()
-            hdr = recvn(s, 5)
-            typ = hdr[0]
-            ln = struct.unpack('>I', hdr[1:])[0]
-            data = recvn(s, ln) if ln else b''
-            if typ == 1:
-                if abort_event is not None and abort_event.is_set():
-                    raise StreamAbort()
-                on_pcm(data)
-            elif typ == 2:
-                return
-            elif typ == 3:
-                raise RuntimeError('higgs: ' + data.decode('utf-8', 'replace'))
-            else:
-                raise RuntimeError(f'bad frame type {typ}')
-    finally:
-        s.close()
+            try:
+                fcntl.flock(lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(timeout_msg)
+                time.sleep(0.05)
+        try:
+            # A one-shot call unloads the server when live mode is off; restart it
+            # here under the lock if we were waiting while it got unloaded.
+            if not port_open():
+                ensure_server()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError(timeout_msg)
+            s = socket.create_connection(('127.0.0.1', PORT), timeout=min(10.0, remaining))
+            try:
+                payload = chunk_text.encode('utf-8')
+                s.sendall(struct.pack('>If', len(payload), TEMP) + payload)
+                while True:
+                    if abort_event is not None and abort_event.is_set():
+                        raise StreamAbort()
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise RuntimeError(timeout_msg)
+                    s.settimeout(remaining)
+                    hdr = recvn(s, 5)
+                    typ = hdr[0]
+                    ln = struct.unpack('>I', hdr[1:])[0]
+                    data = recvn(s, ln) if ln else b''
+                    if typ == 1:
+                        if abort_event is not None and abort_event.is_set():
+                            raise StreamAbort()
+                        on_pcm(data)
+                    elif typ == 2:
+                        return
+                    elif typ == 3:
+                        raise RuntimeError('higgs: ' + data.decode('utf-8', 'replace'))
+                    else:
+                        raise RuntimeError(f'bad frame type {typ}')
+            except socket.timeout as exc:
+                raise RuntimeError(timeout_msg) from exc
+            finally:
+                s.close()
+        finally:
+            try:
+                fcntl.flock(lockf, fcntl.LOCK_UN)
+            except OSError:
+                pass
 
 
 def write_wav_from_raw(raw: bytes, path: str):
@@ -780,7 +853,6 @@ def write_wav_from_raw(raw: bytes, path: str):
 
 
 def render_bytes(text, auto_mood=False):
-    ensure_server()
     tag = None
     pace = 'neutral'
     if auto_mood and MOOD != 'off' and not text.lstrip().startswith('<|'):
@@ -820,7 +892,6 @@ def speak(text):
 
 
 def _speak_locked(text):
-    ensure_server()
     tag = None
     if MOOD != 'off' and not text.lstrip().startswith('<|'):
         emo, tag, pace = choose_mood(text)
@@ -1017,29 +1088,34 @@ def main():
         ensure_server(); return
     if mode == 'watchdog':
         watchdog(); return
-    if mode == 'speak':
-        ap = argparse.ArgumentParser()
-        ap.add_argument('--text')
-        ap.add_argument('--text-file')
-        a = ap.parse_args(sys.argv[2:])
-        if a.text_file:
-            text = open(a.text_file, encoding='utf-8').read()
-            try: os.unlink(a.text_file)
-            except OSError: pass
-        else:
-            text = a.text or sys.stdin.read()
-        speak(text); return
-    if mode == 'synth':
-        ap = argparse.ArgumentParser()
-        ap.add_argument('--text'); ap.add_argument('--text-file')
-        ap.add_argument('--out', required=True)
-        a = ap.parse_args(sys.argv[2:])
-        text = open(a.text_file, encoding='utf-8').read() if a.text_file else (a.text or '')
-        synth_to_file(text, a.out, mp3=a.out.lower().endswith('.mp3'), loudnorm=False)
-        return
-    if mode == 'wa-call':
-        wa_call(sys.argv[2:]); return
-    sys.exit('unknown mode ' + mode)
+    try:
+        if mode == 'speak':
+            ap = argparse.ArgumentParser()
+            ap.add_argument('--text')
+            ap.add_argument('--text-file')
+            a = ap.parse_args(sys.argv[2:])
+            if a.text_file:
+                text = open(a.text_file, encoding='utf-8').read()
+                try: os.unlink(a.text_file)
+                except OSError: pass
+            else:
+                text = a.text or sys.stdin.read()
+            speak(text)
+            return
+        if mode == 'synth':
+            ap = argparse.ArgumentParser()
+            ap.add_argument('--text'); ap.add_argument('--text-file')
+            ap.add_argument('--out', required=True)
+            a = ap.parse_args(sys.argv[2:])
+            text = open(a.text_file, encoding='utf-8').read() if a.text_file else (a.text or '')
+            synth_to_file(text, a.out, mp3=a.out.lower().endswith('.mp3'), loudnorm=False)
+            return
+        if mode == 'wa-call':
+            wa_call(sys.argv[2:]); return
+        sys.exit('unknown mode ' + mode)
+    finally:
+        if mode in ('speak', 'synth', 'wa-call'):
+            cleanup_if_not_live()
 
 
 if __name__ == '__main__':
