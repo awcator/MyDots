@@ -287,6 +287,21 @@ class NormalizeTests(unittest.TestCase):
         self.assertEqual(h.normalize_text('Use a 10m long cable.'), 'Use a 10 meters long cable.')
         self.assertEqual(h.normalize_text('The 10m value stays.'), 'The 10m value stays.')
 
+
+    def test_units_m_clause_resolution(self):
+        self.assertEqual(h.normalize_text('The wait is 10m and the cable is 10m.'),
+                         'The wait is 10 minutes and the cable is 10 meters.')
+        self.assertEqual(h.normalize_text('The timeout is 10m; the pole is 10m tall.'),
+                         'The timeout is 10 minutes; the pole is 10 meters tall.')
+
+    def test_units_m_money(self):
+        self.assertEqual(h.normalize_text('We raised $10m and spent 10m dollars.'),
+                         'We raised 10 million dollars and spent 10 million dollars.')
+
+    def test_units_m_ambiguous_left_alone(self):
+        self.assertEqual(h.normalize_text('10m alone'), '10m alone')
+        self.assertEqual(h.normalize_text('The 10m long wait was strange.'), 'The 10m long wait was strange.')
+
     def test_units_data_and_frequency(self):
         out = h.normalize_text('Download 500MB at 100Mbps on 2.4GHz WiFi with 1GB RAM.')
         self.assertEqual(out, 'Download 500 megabytes at 100 megabits per second on 2.4 gigahertz WiFi with 1 gigabyte RAM.')

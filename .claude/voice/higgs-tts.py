@@ -259,9 +259,12 @@ _DECADES = {
     '00': 'hundreds', '10': 'tens', '20': 'twenties', '30': 'thirties', '40': 'forties',
     '50': 'fifties', '60': 'sixties', '70': 'seventies', '80': 'eighties', '90': 'nineties',
 }
-_TIME_CTX = re.compile(r'\b(took|take|wait\w*|after|before|for|in|within|duration|timeout|sleep|elapsed|every|per|interval|minute\w*|hour\w*|second\w*|faster|slower|ran|run|delay|time|later|earlier|since)\b', re.I)
-_DIST_CTX = re.compile(r'\b(long|wide|high|tall|deep|distance|length|height|depth|radius|diameter|size|meter\w*|metre\w*|feet|foot|away|thick|thin|cable|rope|road|wall|room|from|short|far)\b', re.I)
+_TIME_CUE = re.compile(r'\b(took|takes?|take|wait\w*|after|before|within|duration|timeout\w*|sleep\w*|slept|elapsed|every|per|interval|minute\w*|hour\w*|second\w*|delay\w*|later|earlier|since|until|for|nap|break|pause|meeting|call|video|movie|session|period|timer?|deadline)\b', re.I)
+_DIST_CUE = re.compile(r'\b(long|wide|high|tall|deep|distance|length|width|height|depth|radius|diameter|altitude|elevation|away|apart|far|thick|thin|narrow|from|above|below|beyond|cable|rope|wire|hose|pole|post|wall|room|road|street|bridge|tunnel|pipe|tree|ladder|tower|building|ceiling|floor|meter\w*|metre\w*|kilometer\w*|centimeter\w*|millimeter\w*|feet|foot|miles?|yard\w*)\b', re.I)
+_MONEY_CUE = re.compile(r'\b(dollars?|usd|eur|euros?|rupees?|yen|gbp|inr|jpy|million|billion|valuation|revenue|profit|funding|worth|market\s+cap|cost|price|salary|budget|investment|funding\s+round)\b', re.I)
+_CLAUSE_SEP = re.compile(r'[.!?;,\n]|\b(?:and|then|but)\b', re.I)
 _MASS_CTX = re.compile(r'\b(weigh\w*|mass|sugar|flour|salt|protein|fat|dose|powder|ingredient\w*|grams?)\b', re.I)
+_CURRENCY = {'$': 'dollars', '€': 'euros', '£': 'pounds', '₹': 'rupees', '¥': 'yen'}
 
 
 def _plural(num, singular, plural):
@@ -281,16 +284,48 @@ def _say_4digit_decade(yyyy):
     return pref + _DECADES.get(f'{year % 100:02d}', '')
 
 
+def _local_clause(s, start, end):
+    cstart = 0
+    for mm in _CLAUSE_SEP.finditer(s, 0, start):
+        cstart = mm.end()
+    nxt = _CLAUSE_SEP.search(s, end)
+    cend = nxt.start() if nxt else len(s)
+    return s[cstart:cend], cstart
+
+
+def _nearest_gap(regex, clause, rel_start, rel_end):
+    best = None
+    for mm in regex.finditer(clause):
+        if mm.end() <= rel_start:
+            gap = rel_start - mm.end()
+        elif mm.start() >= rel_end:
+            gap = mm.start() - rel_end
+        else:
+            gap = 0
+        best = gap if best is None else min(best, gap)
+    return best
+
+
 def _m_ctx(m):
+    """Resolve number+m using local clause cues: minutes / meters / million; leave if not clear."""
     num = m.group(1)
     txt = m.string
-    lo = max(0, m.start() - 55); hi = min(len(txt), m.end() + 55)
-    ctx = txt[lo:hi]
-    is_time = bool(_TIME_CTX.search(ctx))
-    is_dist = bool(_DIST_CTX.search(ctx))
-    if is_time == is_dist:   # both or neither -> ambiguous, leave untouched
+    clause, cstart = _local_clause(txt, m.start(), m.end())
+    rs, re_ = m.start() - cstart, m.end() - cstart
+    cands = []
+    for name, rx in (('time', _TIME_CUE), ('dist', _DIST_CUE), ('money', _MONEY_CUE)):
+        gap = _nearest_gap(rx, clause, rs, re_)
+        if gap is not None:
+            cands.append((gap, name))
+    if not cands:
         return m.group(0)
-    if is_time:
+    cands.sort()
+    if len(cands) > 1 and cands[0][0] + 6 > cands[1][0]:
+        return m.group(0)   # competing cues too close -> ambiguous, leave alone
+    kind = cands[0][1]
+    if kind == 'money':
+        return f"{num} million"
+    if kind == 'time':
         return f"{num} {_plural(num, 'minute', 'minutes')}"
     return f"{num} {_plural(num, 'meter', 'meters')}"
 
@@ -368,6 +403,8 @@ def expand_units(s):
         if sing is None:
             continue
         s = re.sub(pat, lambda m: f"{m.group(1)} {_plural(m.group(1), sing, plur)}", s, flags=re.I)
+    # $10m / €5m -> money (before generic m)
+    s = re.sub(r'([$€£₹¥])\s*(\d[\d,]*(?:\.\d+)?)\s*[mM]\b', lambda m: f"{m.group(2)} million {_CURRENCY.get(m.group(1), '')}".strip(), s)
     # ambiguous single-letter units: resolve only with clear context
     s = re.sub(r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*m\b(?![A-Za-z0-9_/])', _m_ctx, s)
     s = re.sub(r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*g\b', _g_ctx, s)
