@@ -184,8 +184,8 @@ def _say_path(m):
 
 def _say_filename(m):
     tok = m.group(1)
-    # leave plain decimal numbers alone (3.14); speak dotted names with letters
-    if not re.search(r'[A-Za-z]', tok):
+    # leave decimal numbers and decimal+unit values (3.14, 2.4GHz) for the unit expander
+    if not re.search(r'[A-Za-z]', tok) or re.match(r'^\d+(?:\.\d+)+[A-Za-z]', tok):
         return tok
     return ' dot '.join(part.replace('-', ' ').replace('_', ' ') for part in tok.split('.'))
 
@@ -254,6 +254,128 @@ def _normalize_prose(text):
     return s
 
 
+_NUM = r'(\d[\d,]*(?:\.\d+)?)'
+_DECADES = {
+    '00': 'hundreds', '10': 'tens', '20': 'twenties', '30': 'thirties', '40': 'forties',
+    '50': 'fifties', '60': 'sixties', '70': 'seventies', '80': 'eighties', '90': 'nineties',
+}
+_TIME_CTX = re.compile(r'\b(took|take|wait\w*|after|before|for|in|within|duration|timeout|sleep|elapsed|every|per|interval|minute\w*|hour\w*|second\w*|faster|slower|ran|run|delay|time|later|earlier|since)\b', re.I)
+_DIST_CTX = re.compile(r'\b(long|wide|high|tall|deep|distance|length|height|depth|radius|diameter|size|meter\w*|metre\w*|feet|foot|away|thick|thin|cable|rope|road|wall|room|from|short|far)\b', re.I)
+_MASS_CTX = re.compile(r'\b(weigh\w*|mass|sugar|flour|salt|protein|fat|dose|powder|ingredient\w*|grams?)\b', re.I)
+
+
+def _plural(num, singular, plural):
+    try:
+        one = float(num.replace(',', '')) == 1.0
+    except ValueError:
+        one = False
+    return singular if one else plural
+
+
+def _say_4digit_decade(yyyy):
+    year = int(yyyy)
+    base = {1900: 'nineteen hundreds', 2000: 'two thousands'}
+    if year in base:
+        return base[year]
+    pref = 'nineteen ' if year < 2000 else 'twenty '
+    return pref + _DECADES.get(f'{year % 100:02d}', '')
+
+
+def _m_ctx(m):
+    num = m.group(1)
+    txt = m.string
+    lo = max(0, m.start() - 55); hi = min(len(txt), m.end() + 55)
+    ctx = txt[lo:hi]
+    is_time = bool(_TIME_CTX.search(ctx))
+    is_dist = bool(_DIST_CTX.search(ctx))
+    if is_time == is_dist:   # both or neither -> ambiguous, leave untouched
+        return m.group(0)
+    if is_time:
+        return f"{num} {_plural(num, 'minute', 'minutes')}"
+    return f"{num} {_plural(num, 'meter', 'meters')}"
+
+
+def _g_ctx(m):
+    num = m.group(1)
+    txt = m.string
+    ctx = txt[max(0, m.start() - 55):min(len(txt), m.end() + 55)]
+    if _MASS_CTX.search(ctx):
+        return f"{num} {_plural(num, 'gram', 'grams')}"
+    return m.group(0)
+
+
+def expand_units(s):
+    """Speak unit abbreviations in context: 10s -> 10 seconds, 100ms -> 100 milliseconds, etc.
+    Ambiguous single-letter units (m = minutes/meters, g = grams/5G) are only expanded when
+    surrounding context clearly picks one meaning; otherwise left untouched."""
+    # decades first (1990s, the 90s) so they don't become seconds
+    s = re.sub(r'\b(19\d0|20\d0)s\b', lambda m: _say_4digit_decade(int(m.group(1))) if m.group(1).endswith('0') else m.group(0), s)
+    s = re.sub(r'\b(the|in|from|since|early|late|mid)\s+([2-9]0)s\b',
+               lambda m: f"{m.group(1)} {_DECADES.get(m.group(2), m.group(2))}", s, flags=re.I)
+    # explicit multi-char / unambiguous units
+    rules = [
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(ms|msecs?|milliseconds?)\b', 'millisecond', 'milliseconds'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(us|µs|μs|microseconds?)\b', 'microsecond', 'microseconds'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(ns|nanoseconds?)\b', 'nanosecond', 'nanoseconds'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(secs?|seconds?)\b', 'second', 'seconds'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*s\b', 'second', 'seconds'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(mins?|minutes?)\b', 'minute', 'minutes'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(hrs?|hours?)\b', 'hour', 'hours'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*h\b', 'hour', 'hours'),
+        # data rates before sizes
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(kbps|mbps|gbps|tbps)\b', None, None),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(kib|mib|gib|tib)\b', None, None),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(kb|mb|gb|tb)\b', None, None),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(k|m|g|t)hz\b', None, None),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*hz\b', 'hertz', 'hertz'),
+        # distance / mass / volume
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(km)\b', 'kilometer', 'kilometers'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(cm)\b', 'centimeter', 'centimeters'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(mm)\b', 'millimeter', 'millimeters'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(mi|miles?)\b', 'mile', 'miles'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(ft|feet)\b', 'foot', 'feet'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(kg|kilograms?|kilos?)\b', 'kilogram', 'kilograms'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(mg|milligrams?)\b', 'milligram', 'milligrams'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(lbs?|pounds?)\b', 'pound', 'pounds'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(oz|ounces?)\b', 'ounce', 'ounces'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(ml|milliliters?)\b', 'milliliter', 'milliliters'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(?-i:L)\b', 'liter', 'liters'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*°\s*C\b', 'degree Celsius', 'degrees Celsius'),
+        (r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*°\s*F\b', 'degree Fahrenheit', 'degrees Fahrenheit'),
+    ]
+    # handle data-rate / size / frequency with custom word forms
+    def repl_unit(unit_map):
+        def f(m):
+            num, u = m.group(1), m.group(2).lower()
+            sing, plur = unit_map[u]
+            return f"{num} {_plural(num, sing, plur)}"
+        return f
+    s = re.sub(r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(kbps|mbps|gbps|tbps)\b',
+               repl_unit({'kbps': ('kilobit per second', 'kilobits per second'),
+                          'mbps': ('megabit per second', 'megabits per second'),
+                          'gbps': ('gigabit per second', 'gigabits per second'),
+                          'tbps': ('terabit per second', 'terabits per second')}), s, flags=re.I)
+    s = re.sub(r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(kib|mib|gib|tib)\b',
+               repl_unit({'kib': ('kibibyte', 'kibibytes'), 'mib': ('mebibyte', 'mebibytes'),
+                          'gib': ('gibibyte', 'gibibytes'), 'tib': ('tebibyte', 'tebibytes')}), s, flags=re.I)
+    s = re.sub(r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*(kb|mb|gb|tb)\b',
+               repl_unit({'kb': ('kilobyte', 'kilobytes'), 'mb': ('megabyte', 'megabytes'),
+                          'gb': ('gigabyte', 'gigabytes'), 'tb': ('terabyte', 'terabytes')}), s, flags=re.I)
+    s = re.sub(r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*([kmgt]hz)\b',
+               repl_unit({'khz': ('kilohertz', 'kilohertz'), 'mhz': ('megahertz', 'megahertz'),
+                          'ghz': ('gigahertz', 'gigahertz'), 'thz': ('terahertz', 'terahertz')}), s, flags=re.I)
+    for pat, sing, plur in rules:
+        if sing is None:
+            continue
+        s = re.sub(pat, lambda m: f"{m.group(1)} {_plural(m.group(1), sing, plur)}", s, flags=re.I)
+    # ambiguous single-letter units: resolve only with clear context
+    s = re.sub(r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*m\b(?![A-Za-z0-9_/])', _m_ctx, s)
+    s = re.sub(r'(?<![A-Za-z0-9_.])' + _NUM + r'\s*g\b', _g_ctx, s)
+    # percent
+    s = re.sub(r'(\d)\s*%', r'\1 percent', s)
+    return s
+
+
 def normalize_text(text):
     """Normalize speech text. Shell operators/flags are converted ONLY inside `backticks` (command spans)."""
     if not text:
@@ -269,6 +391,8 @@ def normalize_text(text):
     s = re.sub(r'`([^`]*)`', lambda m: ' ' + _normalize_code_span(m.group(1)) + ' ', s)
     # everything else is prose: no pipe/redirect/flag expansion
     s = _normalize_prose(s)
+    # units / measurements in context (10s -> 10 seconds, 100ms -> 100 milliseconds, ...)
+    s = expand_units(s)
     # tidy punctuation artifacts
     s = re.sub(r',\s*,+', ',', s)
     s = re.sub(r'[ \t]{2,}', ' ', s)

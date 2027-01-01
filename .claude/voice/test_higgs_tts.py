@@ -271,6 +271,37 @@ class NormalizeTests(unittest.TestCase):
     def test_higgs_tags_protected(self):
         self.assertEqual(h.normalize_text('<|emotion:pride|> test'), '<|emotion:pride|> test')
 
+
+    def test_units_time(self):
+        out = h.normalize_text('wait 10s, 100ms, 5 min, 2hr and 3h')
+        self.assertEqual(out, 'wait 10 seconds, 100 milliseconds, 5 minutes, 2 hours and 3 hours')
+
+    def test_units_decade_not_seconds(self):
+        out = h.normalize_text('in the 1990s and the 90s, 10s later')
+        self.assertIn('nineteen nineties', out)
+        self.assertIn('the nineties', out)
+        self.assertIn('10 seconds', out)
+
+    def test_units_ambiguous_m_context(self):
+        self.assertEqual(h.normalize_text('Wait 10m before continuing.'), 'Wait 10 minutes before continuing.')
+        self.assertEqual(h.normalize_text('Use a 10m long cable.'), 'Use a 10 meters long cable.')
+        self.assertEqual(h.normalize_text('The 10m value stays.'), 'The 10m value stays.')
+
+    def test_units_data_and_frequency(self):
+        out = h.normalize_text('Download 500MB at 100Mbps on 2.4GHz WiFi with 1GB RAM.')
+        self.assertEqual(out, 'Download 500 megabytes at 100 megabits per second on 2.4 gigahertz WiFi with 1 gigabyte RAM.')
+
+    def test_units_distance_mass_volume_temp_percent(self):
+        out = h.normalize_text('Run 5km, weigh 250g of sugar, drink 500ml, 25°C, 50% done.')
+        self.assertIn('5 kilometers', out)
+        self.assertIn('250 grams', out)
+        self.assertIn('500 milliliters', out)
+        self.assertIn('25 degrees Celsius', out)
+        self.assertIn('50 percent', out)
+
+    def test_sms_not_milliseconds(self):
+        self.assertEqual(h.normalize_text('3 SMS and 5ms latency'), '3 SMS and 5 milliseconds latency')
+
     def test_path_trailing_sentence_punct(self):
         out = h.normalize_text('see /tmp/foo.txt.')
         self.assertEqual(out, 'see slash tmp slash foo dot txt.')
