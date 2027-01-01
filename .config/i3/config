@@ -44,10 +44,10 @@ floating_modifier $mod
 # No NVIDIA GLX env for kitty: libGLX_nvidia pins the process (and every child) to CPUs 0-15
 # (sched_setaffinity, measured 2026-12-09). Mesa renders kitty fine on the iGPU/PRIME.
 bindsym $mod+Return exec kitty
-# push-to-talk (hold) + speak replies toggle
-bindsym $mod+period exec --no-startup-id ~/.claude/voice/ptt.sh start
-bindsym --release $mod+period exec --no-startup-id ~/.claude/voice/ptt.sh stop
-bindsym $mod+Shift+period exec --no-startup-id ~/.claude/voice/loop.sh toggle
+# live conversation toggle + push-to-talk (hold)
+bindsym $mod+period exec --no-startup-id ~/.claude/voice/loop.sh toggle
+bindsym $mod+Shift+period exec --no-startup-id ~/.claude/voice/ptt.sh start
+bindsym --release $mod+Shift+period exec --no-startup-id ~/.claude/voice/ptt.sh stop
 for_window [title="Claude Voice"] floating enable, border pixel 0, sticky enable
 no_focus [title="Claude Voice"]
 for_window [title="Claude Voice Text"] floating enable, border pixel 0, sticky enable, move position 1436 88

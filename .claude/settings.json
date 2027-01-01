@@ -164,6 +164,15 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "date +%s > ~/.local/share/claude-voice/prompt-start 2>/dev/null || true",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SessionEnd": [

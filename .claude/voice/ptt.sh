@@ -8,9 +8,11 @@ MODEL=${CLAUDE_VOICE_MODEL:-$D/ggml-small.en.bin}
 PIDF=$D/rec.pid; RAW=$D/rec.raw.wav; WAV=$D/rec.wav
 CH=${CLAUDE_VOICE_CHANNELS:-4}   # laptop mic array is 4ch; ch1 alone is near-silent
 mkdir -p "$D"
+exec 9>"$D/ptt.lock"; flock 9   # serialize fast start/stop from key taps
 
 start_rec() {
     if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; then exit 0; fi
+    pkill -f "arecord .*$RAW" 2>/dev/null
     rm -f "$PIDF"
     [ -f "$MODEL" ] || { notify-send "Voice" "model missing: $MODEL" 2>/dev/null; exit 1; }
     pkill -f claude-voice-tts 2>/dev/null; pkill -x paplay 2>/dev/null; pkill -x piper 2>/dev/null
@@ -21,9 +23,10 @@ start_rec() {
 }
 
 stop_rec() {
-    [ -f "$PIDF" ] || exit 0
-    PID=$(cat "$PIDF"); kill -INT "$PID" 2>/dev/null
-    for _ in $(seq 50); do kill -0 "$PID" 2>/dev/null || break; sleep 0.02; done
+    PID=$(cat "$PIDF" 2>/dev/null || true)
+    [ -n "$PID" ] && kill -INT "$PID" 2>/dev/null
+    for _ in $(seq 50); do [ -z "$PID" ] || ! kill -0 "$PID" 2>/dev/null && break; sleep 0.02; done
+    pkill -f "arecord .*$RAW" 2>/dev/null   # catch orphaned arecord from a raced/instant tap
     rm -f "$PIDF"
     [ -s "$RAW" ] || exit 0
     sox "$RAW" -c 1 "$WAV" >/dev/null 2>&1 || mv "$RAW" "$WAV"
