@@ -55,14 +55,16 @@ class NarratorTests(unittest.TestCase):
         self.assertIn('largest folder', ev[0]['text'])
         self.assertEqual(ev[1]['type'], 'tool')
 
-    def test_summarize_thinking_ten_sentences(self):
+    def test_summarize_thinking_default_two_sentences(self):
         sents = [f'Sentence {i} has a clear point.' for i in range(1, 16)]
         out = n.summarize_thinking(' '.join(sents))
         self.assertIn('Sentence 1 ', out)
-        self.assertIn('Sentence 10 ', out)
-        self.assertNotIn('Sentence 11 ', out)
-        self.assertEqual(len(out.split('.')), 11)  # 10 sentences + trailing empty
-        shortt = 'Only three sentences here. This is the second one. And this is the third.'
+        self.assertIn('Sentence 2 ', out)
+        self.assertNotIn('Sentence 3 ', out)
+        out3 = n.summarize_thinking(' '.join(sents), max_sentences=3)
+        self.assertIn('Sentence 3 ', out3)
+        self.assertNotIn('Sentence 4 ', out3)
+        shortt = 'Only two sentences here. This is the second one.'
         self.assertEqual(n.summarize_thinking(shortt), shortt)
 
     def test_run_speaks_thinking_instead_of_tool_ack(self):
@@ -90,6 +92,7 @@ class NarratorTests(unittest.TestCase):
         self.assertEqual(len(spoken), 1)
         self.assertIn("I'm thinking:", spoken[0])
         self.assertIn('disk usage', spoken[0])
+        self.assertIn("I'll keep going and update you", spoken[0])
         self.assertNotIn("I'm on it", spoken[0])
 
     def test_parse_intermediate_text(self):
@@ -177,6 +180,7 @@ class NarratorTests(unittest.TestCase):
         self.assertEqual(len(spoken), 1)
         self.assertIn("I'm thinking:", spoken[0])
         self.assertIn('disk usage', spoken[0])
+        self.assertIn("I'll keep going and update you", spoken[0])
         self.assertNotIn("I'm on it", spoken[0])
 
 if __name__ == '__main__':

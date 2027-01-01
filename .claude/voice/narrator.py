@@ -10,6 +10,7 @@ VOICE_ON = f'{HOME}/.claude/voice-on'
 VOICE_SPEAKING = f'{HOME}/.claude/voice-speaking'
 STATE_FILE = f'{D}/state'
 INTERVAL = float(os.environ.get('CLAUDE_VOICE_NARRATE_INTERVAL', '20'))
+THINK_SENTENCES = int(os.environ.get('CLAUDE_VOICE_THINK_SENTENCES', '2'))
 PIDFILE = f'{D}/narrator.pid'
 
 
@@ -55,8 +56,10 @@ def clean_text(t):
     return re.sub(r'\s+', ' ', t).strip()
 
 
-def summarize_thinking(text, max_sentences=10):
-    """Spoken thinking summary: up to 10 sentences (no character truncation)."""
+def summarize_thinking(text, max_sentences=None):
+    """Spoken thinking summary: short, default 2 sentences (CLAUDE_VOICE_THINK_SENTENCES)."""
+    if max_sentences is None:
+        max_sentences = THINK_SENTENCES
     t = clean_text(text)
     sentences = [s for s in re.split(r'(?<=[.!?])\s+', t) if s]
     return ' '.join(sentences[:max_sentences])
@@ -152,7 +155,7 @@ def run(tp, offset):
                             done = True
                         elif ev['type'] == 'thinking':
                             first_action = True
-                            pending_say = "I'm thinking: " + summarize_thinking(ev['text'])
+                            pending_say = "I'm thinking: " + summarize_thinking(ev['text']) + " I'll keep going and update you."
                         elif ev['type'] == 'text':
                             first_action = True
                             pending_say = ev['text']
