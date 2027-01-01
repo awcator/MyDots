@@ -27,6 +27,7 @@ var (
 		regexp.MustCompile(`\bsed\b[^'"\n]{0,60}(?:-[A-Za-z]*i\b|--in-place)`),
 	}
 	sedStringRE = regexp.MustCompile(`\bsed\b.*(?:-[A-Za-z]*i\b|--in-place)`)
+	modeLikeRE  = regexp.MustCompile(`^[rwaxbtu+]+$`)
 )
 
 var shellPrefix = map[string]bool{
@@ -690,29 +691,34 @@ func pyCodeModifies(code string) bool {
 				method := i > 0 && toks[i-1].val == "."
 				args := splitCallArgs(toks, i+1)
 				var positional [][]pyTok
-				var modeArg []pyTok
-				modeKW := false
 				for _, arg := range args {
 					if len(arg) >= 2 && arg[0].kind == 'i' && arg[1].kind == 'p' && arg[1].val == "=" {
 						if arg[0].val == "mode" {
-							modeArg = arg[2:]
-							modeKW = true
+							if specified, writes := writeModeInArg(arg[2:]); specified && writes {
+								return true
+							}
 						}
 						continue
 					}
 					positional = append(positional, arg)
 				}
-				idx := 1
 				if method {
-					idx = 0
-				}
-				if !modeKW && len(positional) > idx {
-					modeArg = positional[idx]
-					modeKW = true
-				}
-				if modeKW {
-					if specified, writes := writeModeInArg(modeArg); specified && writes {
-						return true
+					// Path.open(mode=...) / io.open(name, mode=...)
+					for _, arg := range positional {
+						if len(arg) == 1 && arg[0].kind == 's' && modeLikeRE.MatchString(arg[0].val) {
+							if strings.ContainsAny(arg[0].val, "wax+") {
+								return true
+							}
+							break
+						}
+					}
+				} else if len(positional) >= 2 {
+					if len(positional[1]) == 1 && positional[1][0].kind == 's' {
+						if modeLikeRE.MatchString(positional[1][0].val) && strings.ContainsAny(positional[1][0].val, "wax+") {
+							return true
+						}
+					} else if len(positional[1]) > 0 && positional[1][0].kind != 's' {
+						return true // unknown mode expression
 					}
 				}
 				continue

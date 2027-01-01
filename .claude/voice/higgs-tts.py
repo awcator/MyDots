@@ -960,6 +960,10 @@ def _speak_locked(text):
             except Exception:
                 pass
 
+    def _terminate(signum, frame):
+        raise SystemExit(128 + signum)
+
+    old_term = signal.signal(signal.SIGTERM, _terminate)
     wt = threading.Thread(target=writer, daemon=True)
     wt.start()
     try:
@@ -1010,6 +1014,12 @@ def _speak_locked(text):
         raise
     finally:
         abort.set()
+        signal.signal(signal.SIGTERM, old_term)
+        try:
+            if pa.poll() is None:
+                pa.kill()
+        except Exception:
+            pass
         try:
             raw_f.close()
         except Exception:

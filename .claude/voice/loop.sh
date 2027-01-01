@@ -197,11 +197,25 @@ capture() {
             voiced=$(awk -v m="$rms" -v t="$TH" 'BEGIN{print (m>t)?1:0}')
         fi
         # TTS playback guard: AEC needs a moment to converge (~0.7s) and leaves a small residual;
-        # ignore that short window, but loud near-end speech bypasses the VAD threshold and grace.
-        spk_on=0; [ -f "$HOME/.claude/voice-speaking" ] && spk_on=1
-        loud=0
-        if [ "$spk_on" -eq 1 ] && [ "$speech" -eq 0 ] && awk -v m="${rms:-0}" -v t="${CLAUDE_VOICE_BARGE_RMS:-0.03}" 'BEGIN{exit !(m>=t)}'; then
-            voiced=1; loud=1
+        # ignore that short window. Loud near-end speech can bypass the normal VAD threshold,
+        # but only when VAD also sees speech-like audio (keyboard clicks give a low VAD prob).
+        spk_on=0
+        if [ -f "$HOME/.claude/voice-speaking" ]; then
+            tpid=$(cat "$HOME/.claude/voice-tts.pid" 2>/dev/null || true)
+            if [ -n "$tpid" ] && kill -0 "$tpid" 2>/dev/null; then
+                spk_on=1
+            else
+                rm -f "$HOME/.claude/voice-speaking" "$HOME/.claude/voice-tts.pid"   # stale marker
+            fi
+        fi
+        loud=0; fast=0
+        if [ "$spk_on" -eq 1 ] && [ "$speech" -eq 0 ] && [ -n "$prob" ]; then
+            if awk -v p="$prob" -v t="${CLAUDE_VOICE_PROB_FAST:-0.55}" 'BEGIN{exit !(p>=t)}'; then
+                voiced=1; fast=1
+            elif awk -v p="$prob" -v t="${CLAUDE_VOICE_PROB_LOUD:-0.10}" 'BEGIN{exit !(p>=t)}' \
+                && awk -v m="${rms:-0}" -v t="${CLAUDE_VOICE_BARGE_RMS:-0.03}" 'BEGIN{exit !(m>=t)}'; then
+                voiced=1; loud=1
+            fi
         fi
         if [ "$voiced" -eq 1 ] && [ "$speech" -eq 0 ] && [ "$spk_on" -eq 1 ] && [ -n "$(find "$HOME/.claude/voice-speaking" -mmin -0.012 -print -quit 2>/dev/null)" ]; then
             # AEC grace window; only a real scream (>=0.06) may break through it.
@@ -210,21 +224,21 @@ capture() {
             fi
         fi
         minrms=${CLAUDE_VOICE_MIN_ONSET_RMS:-0.006}
-        [ "$spk_on" -eq 1 ] && minrms=${CLAUDE_VOICE_MIN_ONSET_RMS_SPEAKING:-0.004}
-        if [ "$voiced" -eq 1 ] && [ "$speech" -eq 0 ] && ! awk -v m="${rms:-0}" -v t="$minrms" 'BEGIN{exit !(m>=t)}'; then
+        [ "$spk_on" -eq 1 ] && minrms=${CLAUDE_VOICE_MIN_ONSET_RMS_SPEAKING:-0.003}
+        if [ "$voiced" -eq 1 ] && [ "$speech" -eq 0 ] && [ "$fast" -eq 0 ] && ! awk -v m="${rms:-0}" -v t="$minrms" 'BEGIN{exit !(m>=t)}'; then
             voiced=0
         fi
         if [ "$speech" -eq 1 ]; then printf 'listening %s\n' "${vlevel:-0}" > "$STATE"; else printf 'idle 0\n' > "$STATE"; fi
         if [ "$voiced" -eq 1 ]; then
             quiet_since=""
             if [ "$speech" -eq 0 ]; then
-                # Mute/pause playback on the very first voiced frame so a barge-in silences Claude
-                # immediately; if it was a blip, the next unvoiced poll resumes playback below.
-                [ "$spk_on" -eq 1 ] && pause_tts
+                # debounce onset: sharp transients (keyboard clicks, door bang) last 1 poll and are
+                # ignored; only sustained voiced frames start a turn and pause playback.
                 [ "$vrun" -eq 0 ] && onset=$(( sz > BLK*2 ? sz - BLK*2 : 0 ))
                 vrun=$(( vrun + 1 ))
                 onset_frames=${CLAUDE_VOICE_ONSET_FRAMES:-3}
                 [ "$spk_on" -eq 1 ] && onset_frames=${CLAUDE_VOICE_ONSET_FRAMES_SPEAKING:-2}
+                [ "$fast" -eq 1 ] && onset_frames=1
                 if [ "$vrun" -ge "$onset_frames" ]; then
                     speech=1; start=$onset; CAP_SAMPLES=$vrun; PARLAST=0; quiet=0; vrun=0
                     pause_tts   # sustained speech: silence the reply
@@ -302,9 +316,14 @@ run() {
         printf 'thinking\n' > "$STATE"
         TXT=$(transcribe)
         rm -f "$WAV" "$D/out.txt"
-        case "$TXT" in ""|"["*"]"|"("*")") reject_capture; continue ;; esac          # non-speech: resume
-        printf '%s' "$TXT" | grep -Eqi '^(you|thank you|thanks|thanks for watching|bye|okay|mm-hmm|um)[.! ]*$' && { reject_capture; continue; }
-        [ ${#TXT} -lt ${CLAUDE_VOICE_MINLEN:-12} ] && { reject_capture; continue; }   # too short
+        case "$TXT" in ""|"["*"]"|"("*")") echo "$(date +%T.%3N) reject reason=nonspeech" >> "$LOG"; reject_capture; continue ;; esac
+        BARGE=0; { [ "${CAP_PAUSED:-0}" -eq 1 ] || [ "${CAP_BARGE:-0}" -eq 1 ]; } && BARGE=1
+        if [ "$BARGE" -eq 0 ]; then
+            printf '%s' "$TXT" | grep -Eqi '^(you|thank you|thanks|thanks for watching|bye|okay|mm-hmm|um)[.! ]*$' && { echo "$(date +%T.%3N) reject reason=ack text=$TXT" >> "$LOG"; reject_capture; continue; }
+        fi
+        MINLEN=${CLAUDE_VOICE_MINLEN:-12}
+        [ "$BARGE" -eq 1 ] && MINLEN=${CLAUDE_VOICE_MINLEN_BARGE:-2}
+        [ ${#TXT} -lt "$MINLEN" ] && { echo "$(date +%T.%3N) reject reason=short text=$TXT" >> "$LOG"; reject_capture; continue; }
         [ -f "$HOME/.claude/voice-speaking" ] && stop_tts   # new input supersedes any reply
         rm -f "$D/barge"
         if [ "$CAP_WORKING" -eq 1 ]; then

@@ -48,6 +48,7 @@ func TestBlocksInlinePythonWrites(t *testing.T) {
 		"python3 - <<'PY'\nfrom pathlib import Path\nPath('file.py').write_text('x')\nPY",
 		"python3 - <<PY\nopen('/tmp/x', 'w').write('x')\nPY",
 		`python3 -c "import subprocess; subprocess.run(['sed','-i','s/a/b/','f'])"`,
+		`python3 -c "import wave; w=wave.open('/tmp/out.wav','wb')"`,
 	}
 	for _, cmd := range cases {
 		if got := detect(cmd, 0); got != "inline Python file edit" {
@@ -62,6 +63,7 @@ func TestAllowsInlinePythonReadsAndUnrelated(t *testing.T) {
 		`python3 -c "from pathlib import Path; print(Path('file.py').read_text())"`,
 		`python3 -c "print('open(x, w)')"`,
 		`python3 -c "import json; print(json.load(open('a.json', 'r')))"`,
+		`python3 -c "import wave; w=wave.open('/tmp/user_voice.wav','rb'); print(w.getnframes())"`,
 		"python3 -m pytest -q",
 		"python3 script.py",
 		`echo "python3 -c \"open('x','w')\""`,
