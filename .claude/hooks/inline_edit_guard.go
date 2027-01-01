@@ -1,5 +1,5 @@
 // PreToolUse guard for bash: reject inline Python / sed / shell-redirection file
-// edits unless the command carries the bypass comment `# I_READ_THE_CODE`.
+// edits unless the command carries the bypass comment `# I_READ_THE_FILE`.
 package main
 
 import (
@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	markerRE     = regexp.MustCompile(`#\s*I_READ_THE_CODE\b`)
+	markerRE     = regexp.MustCompile(`#\s*I_READ_THE_FILE\b`)
 	heredocRE    = regexp.MustCompile(`(?m)(?:^|[;&|]\s*)\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*(?:sudo\s+)?(?:\S*/)?python(?:\d+(?:\.\d+)?)?\b[^\n]*<<-?\s*['"]?([A-Za-z_][A-Za-z0-9_]*)['"]?[^\n]*`)
 	heredocDelim = regexp.MustCompile(`<<-?\s*['"]?([A-Za-z_][A-Za-z0-9_]*)['"]?`)
 	pyExeRE      = regexp.MustCompile(`^python(?:\d+(?:\.\d+)?)?$`)
@@ -56,7 +56,7 @@ func main() {
 	fmt.Fprintf(os.Stderr,
 		"BLOCKED: %s rejected without reading.\n"+
 			"Read the file first with the Read tool, then use the Edit, Write, or Update tools; "+
-			"or re-submit the same command with the comment `# I_READ_THE_CODE` appended to allow it.\n",
+			"or re-submit the same command with the comment `# I_READ_THE_FILE` appended to allow it.\n",
 		reason)
 	os.Exit(2)
 }
@@ -65,7 +65,7 @@ func detect(command string, depth int) string {
 	if command == "" {
 		return ""
 	}
-	if strings.Contains(command, "I_READ_THE_CODE") && markerRE.MatchString(command) {
+	if strings.Contains(command, "I_READ_THE_FILE") && markerRE.MatchString(command) {
 		return ""
 	}
 	if strings.ContainsAny(command, "<>") {

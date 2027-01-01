@@ -125,11 +125,11 @@ func TestAllowsSafeRedirectionsAndMentions(t *testing.T) {
 
 func TestMarkerAllowsEverything(t *testing.T) {
 	cases := []string{
-		"sed -i 's/a/b/' file.py # I_READ_THE_CODE",
-		`python3 -c "open('file.py','w').write('x')" # I_READ_THE_CODE`,
-		`python3 -c "open('file.py','w').write('x')  # I_READ_THE_CODE"`,
-		"echo foo > /tmp/guardtest.txt # I_READ_THE_CODE",
-		"echo x | tee file.py # I_READ_THE_CODE",
+		"sed -i 's/a/b/' file.py # I_READ_THE_FILE",
+		`python3 -c "open('file.py','w').write('x')" # I_READ_THE_FILE`,
+		`python3 -c "open('file.py','w').write('x')  # I_READ_THE_FILE"`,
+		"echo foo > /tmp/guardtest.txt # I_READ_THE_FILE",
+		"echo x | tee file.py # I_READ_THE_FILE",
 	}
 	for _, cmd := range cases {
 		if got := detect(cmd, 0); got != "" {
