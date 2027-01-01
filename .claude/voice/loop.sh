@@ -185,20 +185,20 @@ capture() {
                 pt=${CLAUDE_VOICE_PROB_CONTINUE:-0.10}
             else
                 pt=${CLAUDE_VOICE_PROB_START:-0.35}
-                [ -f "$HOME/.claude/voice-speaking" ] && pt=${CLAUDE_VOICE_PROB_SPEAKING:-0.45}
+                [ -f "$HOME/.claude/voice-speaking" ] && pt=${CLAUDE_VOICE_PROB_SPEAKING:-0.25}
             fi
             voiced=$(awk -v p="$prob" -v t="$pt" 'BEGIN{print (p>=t)?1:0}')
         else
             voiced=$(awk -v m="$rms" -v t="$TH" 'BEGIN{print (m>t)?1:0}')
         fi
-        # TTS playback guard: AEC needs a moment to converge and leaves a small residual
-        # for the first ~1.2s; ignore it, and require a louder voice to barge while Claude speaks.
+        # TTS playback guard: AEC needs a moment to converge (~0.7s) and leaves a small residual;
+        # ignore that short window, but keep barge-in sensitive for normal-volume speech.
         spk_on=0; [ -f "$HOME/.claude/voice-speaking" ] && spk_on=1
-        if [ "$voiced" -eq 1 ] && [ "$speech" -eq 0 ] && [ "$spk_on" -eq 1 ] && [ -n "$(find "$HOME/.claude/voice-speaking" -mmin -0.025 -print -quit 2>/dev/null)" ]; then
+        if [ "$voiced" -eq 1 ] && [ "$speech" -eq 0 ] && [ "$spk_on" -eq 1 ] && [ -n "$(find "$HOME/.claude/voice-speaking" -mmin -0.012 -print -quit 2>/dev/null)" ]; then
             voiced=0
         fi
         minrms=${CLAUDE_VOICE_MIN_ONSET_RMS:-0.012}
-        [ "$spk_on" -eq 1 ] && minrms=${CLAUDE_VOICE_MIN_ONSET_RMS_SPEAKING:-0.02}
+        [ "$spk_on" -eq 1 ] && minrms=${CLAUDE_VOICE_MIN_ONSET_RMS_SPEAKING:-0.010}
         if [ "$voiced" -eq 1 ] && [ "$speech" -eq 0 ] && ! awk -v m="${rms:-0}" -v t="$minrms" 'BEGIN{exit !(m>=t)}'; then
             voiced=0
         fi

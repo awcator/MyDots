@@ -55,11 +55,15 @@ class NarratorTests(unittest.TestCase):
         self.assertIn('largest folder', ev[0]['text'])
         self.assertEqual(ev[1]['type'], 'tool')
 
-    def test_summarize_thinking_shortened(self):
-        longt = 'First sentence about the plan. ' + 'More detail follows here. ' * 30
-        out = n.summarize_thinking(longt)
-        self.assertLessEqual(len(out), 265)
-        self.assertTrue(out.startswith('First sentence'))
+    def test_summarize_thinking_ten_sentences(self):
+        sents = [f'Sentence {i} has a clear point.' for i in range(1, 16)]
+        out = n.summarize_thinking(' '.join(sents))
+        self.assertIn('Sentence 1 ', out)
+        self.assertIn('Sentence 10 ', out)
+        self.assertNotIn('Sentence 11 ', out)
+        self.assertEqual(len(out.split('.')), 11)  # 10 sentences + trailing empty
+        shortt = 'Only three sentences here. This is the second one. And this is the third.'
+        self.assertEqual(n.summarize_thinking(shortt), shortt)
 
     def test_run_speaks_thinking_instead_of_tool_ack(self):
         fd, tp = tempfile.mkstemp(suffix='.jsonl'); os.close(fd)

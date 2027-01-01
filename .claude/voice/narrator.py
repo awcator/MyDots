@@ -55,19 +55,11 @@ def clean_text(t):
     return re.sub(r'\s+', ' ', t).strip()
 
 
-def summarize_thinking(text, limit=260):
-    """Short spoken version of a thinking block (first sentence(s) up to limit chars)."""
+def summarize_thinking(text, max_sentences=10):
+    """Spoken thinking summary: up to 10 sentences (no character truncation)."""
     t = clean_text(text)
-    if len(t) <= limit:
-        return t
-    out = ''
-    for sent in re.split(r'(?<=[.!?])\s+', t):
-        if out and len(out) + 1 + len(sent) > limit:
-            break
-        out = (out + ' ' + sent).strip() if out else sent
-    if not out:
-        out = t[:limit - 1].rstrip() + '…'
-    return out
+    sentences = [s for s in re.split(r'(?<=[.!?])\s+', t) if s]
+    return ' '.join(sentences[:max_sentences])
 
 
 def parse_line(line):
