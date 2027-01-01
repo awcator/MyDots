@@ -317,6 +317,9 @@ fi
 PROJECT_NAME=""
 if [ -n "$CWD" ]; then
     PROJECT_NAME="$CWD"
+    if [ -n "$HOME" ] && [[ "$PROJECT_NAME" == "$HOME" || "$PROJECT_NAME" == "$HOME"/* ]]; then
+        PROJECT_NAME="~${PROJECT_NAME#"$HOME"}"
+    fi
 fi
 
 LINE1=""
