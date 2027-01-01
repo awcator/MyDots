@@ -113,7 +113,7 @@ def narrate(text, timeout=120):
     if len(text) < 4 or busy() or not os.path.exists(VOICE_ON):
         return False
     try:
-        subprocess.run([sys.executable, SAY, 'speak', '--text', text],
+        subprocess.run([sys.executable, SAY, 'speak', '--engine', 'piper', '--text', text],
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, timeout=timeout)
         return True
@@ -125,10 +125,10 @@ def run(tp, offset):
     os.makedirs(D, exist_ok=True)
     open(PIDFILE, 'w').write(str(os.getpid()))
     started = time.time()
-    first_tool = False
-    pending_ack = None
+    first_action = False
     last_desc = None
     last_narrate = 0.0
+    pending_retry = None
     spoken_texts = set()
     buf = b''
     try:
@@ -140,6 +140,7 @@ def run(tp, offset):
             except OSError:
                 break
             done = False
+            pending_say = None
             if chunk:
                 buf += chunk
                 lines = buf.split(b'\n')
@@ -149,36 +150,33 @@ def run(tp, offset):
                     for ev in parse_line(raw.decode('utf-8', 'replace')):
                         if ev['type'] == 'final':
                             done = True
-                        elif ev['type'] == 'text':
-                            txt = ev['text']
-                            key = hash(re.sub(r'\s+', ' ', txt))
-                            if key not in spoken_texts and narrate(txt):
-                                spoken_texts.add(key)
-                                last_narrate = time.time()
                         elif ev['type'] == 'thinking':
-                            summary = summarize_thinking(ev['text'])
-                            key = hash('think:' + re.sub(r'\s+', ' ', summary))
-                            if key not in spoken_texts and narrate(f"I'm thinking: {summary}"):
-                                spoken_texts.add(key)
-                                last_narrate = time.time()
-                                first_tool = True   # thinking already served as the immediate update
+                            first_action = True
+                            pending_say = "I'm thinking: " + summarize_thinking(ev['text'])
+                        elif ev['type'] == 'text':
+                            first_action = True
+                            pending_say = ev['text']
                         elif ev['type'] == 'tool':
                             last_desc = ev['desc']
-                            if not first_tool:
-                                first_tool = True
-                                pending_ack = f"Okay, I'm on it. {last_desc} I'll continue working and keep you posted."
-                                if narrate(pending_ack):
-                                    pending_ack = None
-                                    last_narrate = time.time()
-                if done:
-                    break
+                            if not first_action:
+                                first_action = True
+                                pending_say = f"Okay, I'm on it. {last_desc} I'll continue working and keep you posted."
+            if done:
+                break
             now = time.time()
-            if pending_ack and now - last_narrate >= 0.1 and narrate(pending_ack):
-                pending_ack = None
-                last_narrate = now
-            elif last_desc and not pending_ack and now - last_narrate >= INTERVAL:
-                if narrate(f"Still working. {last_desc} I'll keep going."):
-                    last_narrate = now
+            if pending_say is not None:
+                pending_retry = pending_say  # newer update replaces older pending one
+            if pending_retry is not None:
+                txt = pending_retry
+                key = hash(re.sub(r'\s+', ' ', txt))
+                if key not in spoken_texts and narrate(txt):
+                    spoken_texts.add(key)
+                    pending_retry = None
+                    last_narrate = time.time()
+            elif last_desc and now - last_narrate >= INTERVAL:
+                upd = f"Still working. {last_desc} I'll keep going."
+                if narrate(upd):
+                    last_narrate = time.time()
             time.sleep(0.5)
     finally:
         try:

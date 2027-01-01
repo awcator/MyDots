@@ -105,33 +105,79 @@ class NarratorTests(unittest.TestCase):
         self.assertEqual(n.parse_line(line({'type': 'user', 'message': {'content': 'hi'}})), [])
 
     def test_run_narrates_ack_text_and_stops_on_final(self):
+        import threading, time
         fd, tp = tempfile.mkstemp(suffix='.jsonl'); os.close(fd)
         vo = tempfile.NamedTemporaryFile(delete=False); vo.close()
-        pidf = tempfile.NamedTemporaryFile(delete=False); pidf.close(); os.unlink(pidf.name)
         spoken = []
         old = (n.VOICE_ON, n.PIDFILE, n.narrate)
-        n.VOICE_ON, n.PIDFILE, n.narrate = vo.name, pidf.name, (lambda text, timeout=120: spoken.append(text) or True)
+        n.VOICE_ON = vo.name; n.PIDFILE = tempfile.mktemp()
+        n.narrate = lambda text, timeout=120: spoken.append(text) or True
         try:
             with open(tp, 'w') as f:
                 f.write(line({'type': 'assistant', 'isSidechain': False,
                               'message': {'stop_reason': 'tool_use', 'content': [
                                   {'type': 'tool_use', 'name': 'Read', 'input': {'file_path': '/a/b.py'}}]}}) + '\n')
+            th = threading.Thread(target=n.run, args=(tp, 0), daemon=True); th.start()
+            for _ in range(40):
+                if spoken: break
+                time.sleep(0.05)
+            with open(tp, 'a') as f:
                 f.write(line({'type': 'assistant', 'isSidechain': False,
                               'message': {'stop_reason': 'tool_use', 'content': [
                                   {'type': 'text', 'text': 'I found the problem and am fixing it now.'}]}}) + '\n')
+            for _ in range(40):
+                if any('I found the problem' in s for s in spoken): break
+                time.sleep(0.05)
+            with open(tp, 'a') as f:
                 f.write(line({'type': 'assistant', 'isSidechain': False,
                               'message': {'stop_reason': 'end_turn', 'content': [
                                   {'type': 'text', 'text': 'Final reply should not be narrated.'}]}}) + '\n')
-            n.run(tp, 0)
+            th.join(timeout=2)
+            self.assertFalse(th.is_alive())
         finally:
             n.VOICE_ON, n.PIDFILE, n.narrate = old
-            for p in (tp, vo.name):
-                try: os.unlink(p)
-                except OSError: pass
+            try: os.unlink(tp)
+            except OSError: pass
+            try: os.unlink(vo.name)
+            except OSError: pass
         self.assertTrue(any("I'm on it" in s for s in spoken))
         self.assertTrue(any('I found the problem' in s for s in spoken))
         self.assertFalse(any('Final reply' in s for s in spoken))
 
+    def test_run_speaks_thinking_instead_of_tool_ack(self):
+        import threading, time
+        fd, tp = tempfile.mkstemp(suffix='.jsonl'); os.close(fd)
+        vo = tempfile.NamedTemporaryFile(delete=False); vo.close()
+        spoken = []
+        old = (n.VOICE_ON, n.PIDFILE, n.narrate)
+        n.VOICE_ON = vo.name; n.PIDFILE = tempfile.mktemp()
+        n.narrate = lambda text, timeout=120: spoken.append(text) or True
+        try:
+            with open(tp, 'w') as f:
+                f.write(line({'type': 'assistant', 'isSidechain': False,
+                              'message': {'stop_reason': 'tool_use', 'content': [
+                                  {'type': 'thinking', 'thinking': 'Let me inspect the disk usage first.'},
+                                  {'type': 'tool_use', 'name': 'Bash', 'input': {'description': 'Scan home'}}]}}) + '\n')
+            th = threading.Thread(target=n.run, args=(tp, 0), daemon=True); th.start()
+            for _ in range(40):
+                if spoken: break
+                time.sleep(0.05)
+            with open(tp, 'a') as f:
+                f.write(line({'type': 'assistant', 'isSidechain': False,
+                              'message': {'stop_reason': 'end_turn', 'content': [
+                                  {'type': 'text', 'text': 'Final.'}]}}) + '\n')
+            th.join(timeout=2)
+            self.assertFalse(th.is_alive())
+        finally:
+            n.VOICE_ON, n.PIDFILE, n.narrate = old
+            try: os.unlink(tp)
+            except OSError: pass
+            try: os.unlink(vo.name)
+            except OSError: pass
+        self.assertEqual(len(spoken), 1)
+        self.assertIn("I'm thinking:", spoken[0])
+        self.assertIn('disk usage', spoken[0])
+        self.assertNotIn("I'm on it", spoken[0])
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
