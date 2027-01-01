@@ -11,9 +11,9 @@ touch "$HOME/.claude/voice-done"   # marks "reply finished" for hands-free loop
 IN=$(cat)
 TXT=$(printf '%s' "$IN" | jq -r '.last_assistant_message // empty' 2>/dev/null)
 [ -n "$TXT" ] || exit 0
-# Stop live progress narration (and any update it is currently speaking) before the final reply.
-pkill -f 'voice/narrator.py run' 2>/dev/null || true
+# Stop the short acknowledgement if it is still speaking before the final reply.
 pkill -f 'voice/higgs-tts.py speak' 2>/dev/null || true
+pkill -KILL -x paplay 2>/dev/null || true
 # drop fenced code blocks; keep short inline-code words (<=50 chars, e.g. CLAUDE_VOICE_MAX_CHARS) and drop long inline code
 TXT=$(printf '%s' "$TXT" | sed '/^[[:space:]]*```/,/^[[:space:]]*```/d' \
     | perl -CSD -0pe 's/`([^`]*)`/length($1) > 50 ? "" : chr(96).$1.chr(96)/ge' \

@@ -100,7 +100,6 @@ def watchdog():
 
 def ensure_server():
     touch_last_use()
-    start_watcher()
     if port_open():
         return
     os.makedirs(D, exist_ok=True)
@@ -810,63 +809,14 @@ def render_bytes(text, auto_mood=False):
     return bytes(out)
 
 
-def speak(text, engine=None):
-    engine = engine or os.environ.get('CLAUDE_VOICE_ENGINE', 'higgs')
+def speak(text):
     os.makedirs(D, exist_ok=True)
     with open(f'{D}/tts-speak.lock', 'w') as lf:
         fcntl.flock(lf, fcntl.LOCK_EX)
         try:
-            if engine == 'piper':
-                return _speak_piper_locked(text)
             return _speak_locked(text)
         finally:
             fcntl.flock(lf, fcntl.LOCK_UN)
-
-
-def _speak_piper_locked(text):
-    """Fast CPU Piper playback (used for live narration) — no GPU load."""
-    piper = os.environ.get('CLAUDE_VOICE_PIPER', f'{HOME}/.local/bin/piper')
-    voice = os.environ.get('CLAUDE_VOICE_PIPER_VOICE', f'{HOME}/.local/share/claude-voice/voices/en_US-lessac-medium.onnx')
-    if not (os.path.exists(piper) and os.path.exists(voice)):
-        return
-    subprocess.run(['pactl', 'set-sink-mute', SINK, '0'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    wav = f'{D}/piper-narrate.wav'
-    speaking = f'{HOME}/.claude/voice-speaking'
-    open(speaking, 'w').close()
-    try:
-        with open(wav, 'wb') as out:
-            subprocess.run([piper, '--model', voice, '--output_file', wav], input=text.encode('utf-8'),
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-        if not os.path.exists(wav) or os.path.getsize(wav) < 100:
-            return
-        vol = os.environ.get('CLAUDE_VOICE_TTS_VOLUME', '39321')
-        pa = subprocess.Popen(['paplay', '--device=' + SINK, '--volume=' + vol, wav],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        with open(f'{HOME}/.claude/voice-tts.pid', 'w') as f:
-            f.write(str(pa.pid))
-        try:
-            pa.wait()
-        except Exception:
-            pa.kill()
-        try:
-            with open(wav, 'rb') as src, open(f'{D}/last-tts.wav', 'wb') as dst:
-                dst.write(src.read())
-        except Exception:
-            pass
-    finally:
-        for p in (wav, f'{HOME}/.claude/voice-tts.pid'):
-            try:
-                if p.endswith('.pid'):
-                    if open(p).read().strip() == str(pa.pid):
-                        os.unlink(p)
-                else:
-                    os.unlink(p)
-            except Exception:
-                pass
-        try:
-            os.unlink(speaking)
-        except Exception:
-            pass
 
 
 def _speak_locked(text):
@@ -1071,7 +1021,6 @@ def main():
         ap = argparse.ArgumentParser()
         ap.add_argument('--text')
         ap.add_argument('--text-file')
-        ap.add_argument('--engine', default=None)
         a = ap.parse_args(sys.argv[2:])
         if a.text_file:
             text = open(a.text_file, encoding='utf-8').read()
@@ -1079,7 +1028,7 @@ def main():
             except OSError: pass
         else:
             text = a.text or sys.stdin.read()
-        speak(text, engine=a.engine); return
+        speak(text); return
     if mode == 'synth':
         ap = argparse.ArgumentParser()
         ap.add_argument('--text'); ap.add_argument('--text-file')
