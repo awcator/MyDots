@@ -15,7 +15,7 @@ HDIR = os.environ.get('CLAUDE_VOICE_HIGGS_DIR', f'{HOME}/tts-higgs')
 SERVER = os.environ.get('CLAUDE_VOICE_HIGGS_SERVER', f'{HDIR}/HiggsTTS.cpp/build-cu/bin/higgs_server')
 MODEL = os.environ.get('CLAUDE_VOICE_HIGGS_MODEL', f'{HDIR}/gguf/higgs-v3-tts-v2.gguf')
 TOKENIZER = f'{HDIR}/gguf/higgs_tts_v3_tokenizer.json'
-REF = os.environ.get('CLAUDE_VOICE_REF', f'{HOME}/voice-samples/monika_ref_clean.wav')
+REF = os.environ.get('CLAUDE_VOICE_REF', os.path.join(os.path.dirname(os.path.realpath(__file__)), 'refs', 'monika_ref_clean.wav'))
 REF_TEXT = os.environ.get('CLAUDE_VOICE_REF_TEXT',
     'देश भर में सिर्फ एक हफते में दो करोड बोटल बिकी। वजह पूछिये किसी से भी जिसने इस्तिमाल किया। फ्रेश लाइन अब हर घर की जरूरत है।')
 PORT = int(os.environ.get('CLAUDE_VOICE_HIGGS_PORT', '9989'))
