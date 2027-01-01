@@ -1,0 +1,103 @@
+#!/usr/bin/python3
+# Claude toast: top-right popup independent of dunst. Stacks below existing toasts.
+# Usage: claude-toast [-t ms] [-i icon] summary [body]   (notify-send-compatible subset)
+import os, re, subprocess, sys, gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+from gi.repository import Gtk, Gdk, GLib, Pango
+
+args = sys.argv[1:]
+positional = []
+i = 0
+while i < len(args):
+    if args[i] in ('-t', '-i', '-u', '-a', '-c', '-p'):
+        i += 2  # ignore flag + value
+    else:
+        positional.append(args[i]); i += 1
+summary = positional[0] if positional else ''
+body = positional[1] if len(positional) > 1 else ''
+
+# long-lived for status/attention, short for the per-command "Running" spam
+timeout = 6 if 'Running' in summary else 12
+
+MIN_W, MAX_W, MARGIN_X, MARGIN_Y, GAP = 240, 760, 15, 45, 10
+
+display = Gdk.Display.get_default()
+screen_w = display.get_monitor(0).get_geometry().width
+
+# stack below currently visible toasts
+y = MARGIN_Y
+try:
+    out = subprocess.run(['xwininfo', '-root', '-tree'], capture_output=True, text=True, timeout=1).stdout
+    bottoms = []
+    for line in out.splitlines():
+        if '"claude-toast":' in line:
+            m = re.search(r'(\d+)x(\d+)\+(-?\d+)\+(-?\d+)', line)
+            if m and int(m.group(2)) > 20:
+                bottoms.append(int(m.group(4)) + int(m.group(2)))
+    if bottoms:
+        y = max(bottoms) + GAP
+except Exception:
+    pass
+
+win = Gtk.Window()
+win.set_decorated(False)
+win.set_resizable(False)
+win.set_skip_taskbar_hint(True)
+win.set_skip_pager_hint(True)
+win.set_accept_focus(False)
+win.set_type_hint(Gdk.WindowTypeHint.NOTIFICATION)
+
+box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+box.set_border_width(16)
+win.add(box)
+
+app = Gtk.Label(xalign=0)
+app.set_markup("<span foreground='#b0b0b0' size='small'>Claude Code</span>")
+summ = Gtk.Label(xalign=0)
+summ.set_line_wrap(True); summ.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+summ.set_markup(f"<span foreground='#5bb1b4'><b>{GLib.markup_escape_text(summary)}</b></span>")
+box.pack_start(app, False, False, 0)
+box.pack_start(summ, False, False, 0)
+labels = [summ]
+if body:
+    lbl = Gtk.Label(xalign=0)
+    lbl.set_line_wrap(True); lbl.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+    lbl.set_text(body)
+    box.pack_start(lbl, False, False, 0)
+    labels.append(lbl)
+
+css = Gtk.CssProvider()
+css.load_from_data(b"""
+window { background-color: #131519; border: 1px solid #3c4549; }
+label { color: #ffffff; font-family: 'Ubuntu'; font-size: 15px; }
+""")
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css,
+                                        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+# width: grow with text up to MAX_W, wrap anything longer
+chars = max(len(l) for l in [summary] + body.splitlines())
+width = max(MIN_W, min(MAX_W, int(chars * 9.2) + 34))
+inner = width - 34
+box.set_size_request(inner, -1)
+for l in labels:
+    l.set_size_request(inner, -1)
+    l.set_max_width_chars(max(8, inner // 9))
+
+# override-redirect before mapping so i3 never moves it
+# click anywhere on the toast to dismiss it
+win.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+win.connect('button-press-event', lambda *_: (Gtk.main_quit(), True)[1])
+win.realize()
+win.get_window().set_override_redirect(True)
+win.move(screen_w - width - MARGIN_X, y)
+win.show_all()
+
+def settle():
+    # actual width can exceed the heuristic (e.g. unbreakable tokens); snap to right edge
+    _, _, w, h = win.get_window().get_geometry()
+    win.move(screen_w - w - MARGIN_X, y)
+    return False
+GLib.timeout_add(20, settle)
+GLib.timeout_add_seconds(timeout, Gtk.main_quit)
+Gtk.main()
