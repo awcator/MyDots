@@ -25,9 +25,23 @@ eval "$(printf '%s' "$INPUT" | jq -r '
   @sh "VERSION=\(.version // "")",
   @sh "SESSION_ID=\(.session_id // "")",
   @sh "TRANSCRIPT=\(.transcript_path // "")",
+  @sh "SESSION_TITLE_IN=\(.session_title // .session_name // .name // "")",
   @sh "EFFORT=\(.effort.level // "")",
   @sh "FAST_MODE=\(.fast_mode // false)"
 ')"
+
+# ── Session title (hook/AI/renamed name from session metadata) ────
+SESSION_TITLE="${SESSION_TITLE_IN:-}"
+if [ -z "$SESSION_TITLE" ] && [ -n "$SESSION_ID" ]; then
+    for sf in "$HOME/.claude/sessions"/*.json; do
+        [ -f "$sf" ] || continue
+        sid_in_file=$(jq -r '.sessionId // empty' "$sf" 2>/dev/null || true)
+        if [ "$sid_in_file" = "$SESSION_ID" ]; then
+            SESSION_TITLE=$(jq -r '.name // empty' "$sf" 2>/dev/null || true)
+            if [ -n "$SESSION_TITLE" ]; then break; fi
+        fi
+    done
+fi
 
 # ── Colors (TrueColor ANSI) ──────────────────────────────────────
 RST='\033[0m'
@@ -56,6 +70,7 @@ ICON_TREE=""         # tree/worktree
 ICON_SEP_THIN="|"    # thin separator
 ICON_CRON="⏱"         # cron/timer
 ICON_TASK="⚡"         # tok/s
+ICON_TITLE=""       # session title tag
 
 # ── Cached Git Info (cache for 10 seconds) ────────────────────────
 GIT_CACHE="/tmp/.claude-statusline-git-$(id -u)-${CWD//\//_}"   # stable per user+repo: "$$" made every paint a cache miss
@@ -327,6 +342,11 @@ if [ -n "$EFFORT" ] && [ "$EFFORT" != "null" ]; then
 fi
 if [ "$FAST_MODE" = "true" ]; then
     LINE1+=" ${C_YELLOW}fast${RST}"
+fi
+
+# Session title
+if [ -n "$SESSION_TITLE" ]; then
+    LINE1+=" ${C_GRAY}${ICON_SEP_THIN}${RST} ${C_PINK}${BOLD}${ICON_TITLE} ${SESSION_TITLE}${RST}"
 fi
 
 # Separator
