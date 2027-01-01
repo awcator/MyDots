@@ -742,11 +742,11 @@ def speak(text):
         except Exception:
             pass
         q.put(None)
-        wt.join(timeout=10)
-        try:
-            pa.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            pa.kill()
+        # Playback runs in realtime while synthesis runs ~3x faster: the writer stays
+        # blocked on the paplay pipe until the whole reply has played, so wait without a
+        # timeout. Barge-in/stop kills paplay, which unblocks the writer via BrokenPipe.
+        wt.join()
+        pa.wait()
     except Exception:
         abort.set()
         try:
