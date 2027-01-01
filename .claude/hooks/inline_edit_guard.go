@@ -55,8 +55,8 @@ func main() {
 	}
 	fmt.Fprintf(os.Stderr,
 		"BLOCKED: %s rejected without reading.\n"+
-			"Read the file first with the Read tool, then use the Edit/Write tools; "+
-			"or re-submit the same command with `# I_READ_THE_CODE` added as a comment to allow it.\n",
+			"Read the file first with the Read tool, then use the Edit, Write, or Update tools; "+
+			"or re-submit the same command with the comment `# I_READ_THE_CODE` appended to allow it.\n",
 		reason)
 	os.Exit(2)
 }
