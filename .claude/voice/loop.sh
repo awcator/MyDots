@@ -115,7 +115,7 @@ reject_capture() {
 ensure_ec() {
     pactl list short sources 2>/dev/null | grep -q "$EC_SRC" && return 0
     pactl load-module module-echo-cancel source_name="$EC_SRC" sink_name="$EC_SINK" \
-        aec_method=webrtc use_master_format=1 >/dev/null 2>&1
+        aec_method=webrtc rate=24000 channels=1 >/dev/null 2>&1
 }
 
 source "$HOME/.claude/voice/deliver.sh"

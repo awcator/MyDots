@@ -921,7 +921,7 @@ def _speak_locked(text):
     sinks = subprocess.run(['pactl', 'list', 'short', 'sinks'], capture_output=True, text=True).stdout
     if SINK == 'claude_ec_sink' and SINK not in sinks:
         subprocess.run(['pactl', 'load-module', 'module-echo-cancel', 'source_name=claude_ec_source',
-                        'sink_name=claude_ec_sink', 'aec_method=webrtc', 'use_master_format=1'],
+                        'sink_name=claude_ec_sink', 'aec_method=webrtc', 'rate=24000', 'channels=1'],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(['pactl', 'set-sink-mute', SINK, '0'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
