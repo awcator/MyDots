@@ -41,7 +41,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "notify-send -t 5000 'Claude Code' 'Claude Code needs your attention'",
+            "command": "~/bin/claude-toast -t 5000 'Claude Code' 'Claude Code needs your attention'",
             "timeout": 5
           },
           {
@@ -78,7 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // \"file\"' | { read -r f; notify-send -t 5000 -i document-save 'Claude Code' \"File modified: $(basename \"$f\")\" 2>/dev/null || true; }",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // \"file\"' | { read -r f; ~/bin/claude-toast -t 5000 -i document-save 'Claude Code' \"File modified: $(basename \"$f\")\" 2>/dev/null || true; }",
             "timeout": 5
           }
         ]
@@ -114,7 +114,7 @@
           },
           {
             "type": "command",
-            "command": "jq -r '\"⚡ \" + (.tool_input.command // \"unknown\" | if length > 100 then .[0:100] + \"…\" else . end)' | { read -r msg; notify-send -t 5000 -i utilities-terminal 'Claude Code — Running' \"$msg\" 2>/dev/null || true; }",
+            "command": "jq -r '\"⚡ \" + (.tool_input.command // \"unknown\")' | { read -r msg; ~/bin/claude-toast -t 5000 -i utilities-terminal 'Claude Code — Running' \"$msg\" 2>/dev/null || true; }",
             "timeout": 5
           }
         ]
@@ -144,7 +144,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '\"Task completed ✔\\n\" + (.last_assistant_message // \"Done\" | split(\"\\n\")[0] | if length > 120 then .[0:120] + \"…\" else . end)' | { read -r line1; read -r line2; notify-send -t 5000 -i dialog-information 'Claude Code' \"${line1}\n${line2}\" 2>/dev/null || true; }",
+            "command": "jq -r '\"Task completed ✔\\n\" + (.last_assistant_message // \"Done\" | split(\"\\n\")[0] | if length > 120 then .[0:120] + \"…\" else . end)' | { read -r line1; read -r line2; ~/bin/claude-toast -t 5000 -i dialog-information 'Claude Code' \"${line1}\n${line2}\" 2>/dev/null || true; }",
             "timeout": 5
           },
           {
@@ -230,6 +230,9 @@
     },
     "opencodego/deepseek-v4.1-flash": {
       "effortLevel": "medium"
+    },
+    "opencodego/glm-5.4": {
+      "effortLevel": "high"
     }
   },
   "awaySummaryEnabled": true,
