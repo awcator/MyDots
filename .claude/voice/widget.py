@@ -184,7 +184,10 @@ class Indicator(Gtk.Window):
         busy = claude_busy()
         if busy is not None:
             working = busy   # status bar "esc to interrupt" tracks interrupts too (Stop hook doesn't fire on Esc)
-        if os.path.exists(BARGE) and time.time() - mtime(BARGE) < 1.2:
+        if name == "listening":
+            self.state = "listening"   # user is actually talking: always show listening
+            self.elapsed = 0.0
+        elif os.path.exists(BARGE) and time.time() - mtime(BARGE) < 1.2:
             self.state = "interrupted"   # a short flash, then back to listening while you talk
         elif speaking:
             self.state = "speaking"

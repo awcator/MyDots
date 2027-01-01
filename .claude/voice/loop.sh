@@ -158,7 +158,7 @@ partial_whisper() {   # $1 = byte offset in live.raw where speech started
 # Record continuously from the echo-cancelled mic, poll 0.5s windows, stop after ~1.2s quiet.
 # On first speech, if a reply is playing, pause it (barge-in). Returns 0 if speech captured.
 capture() {
-    local RAW=$D/live.raw CHUNK=$D/chunk.raw BLK=$(( RATE * CH * BPS / 4 )) MAXLEN=$(( RATE * CH * BPS * 60 ))
+    local RAW=$D/live.raw CHUNK=$D/chunk.raw BLK=$(( RATE * CH * BPS / 4 )) MAXLEN=$(( RATE * CH * BPS * ${CLAUDE_VOICE_MAX_SPEECH_S:-0} ))
     local speech=0 quiet=0 start=0 sz rms PARLAST=0 quiet_since="" vrun=0 onset=0
     CAP_SAMPLES=0; CAP_BARGE=0; CAP_WORKING=0; CAP_PAUSED=0
     stop_partial
@@ -236,9 +236,9 @@ capture() {
         # TTS stays paused (not killed) until transcription decides: blip -> resume, real input -> stop.
         if [ "$speech" -eq 1 ] && [ "$CAP_BARGE" -eq 0 ] && [ "$CAP_SAMPLES" -ge 3 ] && [ -f "$HOME/.claude/voice-speaking" ]; then
             CAP_BARGE=1
+            touch "$D/barge"   # flash "interrupted" once; don't keep refreshing it while the user talks
             echo "$(date +%T.%3N) barge rms=$rms paused=[$(cat "$HOME/.claude/voice-tts.pid" 2>/dev/null)]" >> "$LOG"
         fi
-        [ "${CAP_PAUSED:-0}" -eq 1 ] && touch "$D/barge"
         # end of turn = real wall-clock pause. (Smart Turn v3.2 int8 here scores ~0.97 on
         # silence too, so it always said "complete" after ~1.7s; not used to cut anymore.)
         if [ "$speech" -eq 1 ] && [ "$voiced" -eq 0 ]; then
@@ -248,8 +248,8 @@ capture() {
                 break
             fi
         fi
-        # cap speech length from speech ONSET, not from when the mic opened (idle capture may be minutes old)
-        if [ "$speech" -eq 1 ] && [ $(( sz - start )) -ge "$MAXLEN" ]; then
+        # optional speech length cap (default 0 = unlimited; set CLAUDE_VOICE_MAX_SPEECH_S to enable)
+        if [ "$MAXLEN" -gt 0 ] && [ "$speech" -eq 1 ] && [ $(( sz - start )) -ge "$MAXLEN" ]; then
             echo "$(date +%T.%3N) break reason=maxlen" >> "$D/cap.log"
             break
         fi
