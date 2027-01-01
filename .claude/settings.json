@@ -109,6 +109,16 @@
         "hooks": [
           {
             "type": "command",
+            "command": "~/.claude/hooks/inline_edit_guard.py",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
             "command": "jq -r '.tool_input.command // empty' | { read -r cmd; [ -n \"$cmd\" ] && echo \"$cmd\" >> ~/.bash_history; }",
             "timeout": 5
           },
