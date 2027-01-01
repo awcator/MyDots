@@ -8,7 +8,7 @@ MODEL=${CLAUDE_VOICE_MODEL:-$D/ggml-large-v3-turbo.bin}   # large-v3-turbo on GP
 [ -f "$MODEL" ] || MODEL=$D/ggml-medium.en.bin
 [ -f "$MODEL" ] || MODEL=$D/ggml-small.en.bin
 [ -f "$MODEL" ] || MODEL=$D/ggml-base.en.bin
-TH=${CLAUDE_VOICE_TH:-0.02}         # RMS speech threshold on the echo-cancelled mic; tune to taste
+TH=${CLAUDE_VOICE_TH:-0.012}        # RMS fallback threshold if Silero VAD state is stale
 RATE=16000; CH=2; BPS=2
 EC_SRC=claude_ec_source; EC_SINK=claude_ec_sink
 PIDF=$D/loop.pid; WID=$D/widget.pid; STATE=$D/state; WAV=$D/live.wav; LOG=$D/ptt.log
@@ -113,9 +113,14 @@ reject_capture() {
 }
 
 ensure_ec() {
-    pactl list short sources 2>/dev/null | grep -q "$EC_SRC" && return 0
-    pactl load-module module-echo-cancel source_name="$EC_SRC" sink_name="$EC_SINK" \
-        aec_method=webrtc rate=24000 channels=1 >/dev/null 2>&1
+    if ! pactl list short sources 2>/dev/null | grep -q "$EC_SRC"; then
+        pactl load-module module-echo-cancel source_name="$EC_SRC" sink_name="$EC_SINK" \
+            aec_method=webrtc rate=24000 channels=1 >/dev/null 2>&1
+    fi
+    # Far-field pickup: raise hardware mic to 90% (about +6.5 dB vs 70%) and keep
+    # the echo-cancel source at 0 dB so ambient noise isn't over-amplified.
+    pactl set-source-volume @DEFAULT_SOURCE@ 90% >/dev/null 2>&1 || true
+    pactl set-source-volume "$EC_SRC" 100% >/dev/null 2>&1 || true
 }
 
 source "$HOME/.claude/voice/deliver.sh"
@@ -184,8 +189,8 @@ capture() {
             if [ "$speech" -eq 1 ]; then
                 pt=${CLAUDE_VOICE_PROB_CONTINUE:-0.10}
             else
-                pt=${CLAUDE_VOICE_PROB_START:-0.35}
-                [ -f "$HOME/.claude/voice-speaking" ] && pt=${CLAUDE_VOICE_PROB_SPEAKING:-0.20}
+                pt=${CLAUDE_VOICE_PROB_START:-0.25}
+                [ -f "$HOME/.claude/voice-speaking" ] && pt=${CLAUDE_VOICE_PROB_SPEAKING:-0.18}
             fi
             voiced=$(awk -v p="$prob" -v t="$pt" 'BEGIN{print (p>=t)?1:0}')
         else
@@ -204,8 +209,8 @@ capture() {
                 voiced=0
             fi
         fi
-        minrms=${CLAUDE_VOICE_MIN_ONSET_RMS:-0.012}
-        [ "$spk_on" -eq 1 ] && minrms=${CLAUDE_VOICE_MIN_ONSET_RMS_SPEAKING:-0.008}
+        minrms=${CLAUDE_VOICE_MIN_ONSET_RMS:-0.006}
+        [ "$spk_on" -eq 1 ] && minrms=${CLAUDE_VOICE_MIN_ONSET_RMS_SPEAKING:-0.004}
         if [ "$voiced" -eq 1 ] && [ "$speech" -eq 0 ] && ! awk -v m="${rms:-0}" -v t="$minrms" 'BEGIN{exit !(m>=t)}'; then
             voiced=0
         fi

@@ -924,6 +924,11 @@ def _speak_locked(text):
                         'sink_name=claude_ec_sink', 'aec_method=webrtc', 'rate=24000', 'channels=1'],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(['pactl', 'set-sink-mute', SINK, '0'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if SINK == 'claude_ec_sink':
+        subprocess.run(['pactl', 'set-source-volume', '@DEFAULT_SOURCE@', '90%'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(['pactl', 'set-source-volume', 'claude_ec_source', '100%'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     raw_path = f'{D}/tts.raw'
     os.makedirs(D, exist_ok=True)
