@@ -347,11 +347,6 @@ if [ "$FAST_MODE" = "true" ]; then
     LINE1+=" ${C_YELLOW}fast${RST}"
 fi
 
-# Session title
-if [ -n "$SESSION_TITLE" ]; then
-    LINE1+=" ${C_GRAY}${ICON_SEP_THIN}${RST} ${C_PINK}${BOLD}${ICON_TITLE} ${SESSION_TITLE}${RST}"
-fi
-
 # Separator
 LINE1+=" ${C_GRAY}${ICON_SEP_THIN}${RST} "
 
@@ -440,6 +435,11 @@ LINE2+=" ${C_GRAY}${ICON_SEP_THIN}${RST} "
 # Duration
 DUR_FMT=$(format_duration "$DURATION")
 LINE2+="${C_YELLOW}${ICON_CLOCK} ${DUR_FMT}${RST}"
+
+# Session title
+if [ -n "$SESSION_TITLE" ]; then
+    LINE2+=" ${C_GRAY}${ICON_SEP_THIN}${RST} ${C_PINK}${BOLD}${ICON_TITLE} ${SESSION_TITLE}${RST}"
+fi
 
 # Crons and active subagents
 if [ "$CRONS_COUNT" -gt 0 ] || [ "$TASKS_COUNT" -gt 0 ]; then
