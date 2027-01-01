@@ -811,6 +811,16 @@ def render_bytes(text, auto_mood=False):
 
 
 def speak(text):
+    os.makedirs(D, exist_ok=True)
+    with open(f'{D}/tts-speak.lock', 'w') as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            return _speak_locked(text)
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
+
+
+def _speak_locked(text):
     ensure_server()
     tag = None
     if MOOD != 'off' and not text.lstrip().startswith('<|'):

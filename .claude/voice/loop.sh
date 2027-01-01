@@ -63,6 +63,7 @@ eou_complete() {
 stop_tts() {
     pkill -KILL -f claude-voice-tts 2>/dev/null
     pkill -KILL -f 'voice/higgs-tts.py speak' 2>/dev/null
+    pkill -KILL -f 'voice/narrator.py run' 2>/dev/null
     pkill -KILL -x paplay 2>/dev/null
     pkill -KILL -x piper 2>/dev/null
     pactl set-sink-mute "$EC_SINK" 0 2>/dev/null
@@ -325,7 +326,7 @@ stop() {
     [ -f "$WID" ] && kill "$(cat "$WID")" 2>/dev/null
     pgrep -f 'voice/widget[.]py$' | xargs -r kill 2>/dev/null
     rm -f "$PIDF" "$WID" "$STATE" "$D/barge" "$WAV" "$D/live.raw" "$D/chunk.raw" "$HOME/.claude/voice-on" "$HOME/.claude/voice-speaking" "$HOME/.claude/voice-tts.pid"
-    pkill -KILL -f claude-voice-tts 2>/dev/null; pkill -KILL -f 'voice/higgs-tts.py speak' 2>/dev/null; pkill -KILL -x paplay 2>/dev/null; pkill -KILL -x piper 2>/dev/null
+    pkill -KILL -f claude-voice-tts 2>/dev/null; pkill -KILL -f 'voice/higgs-tts.py speak' 2>/dev/null; pkill -KILL -f 'voice/narrator.py run' 2>/dev/null; pkill -KILL -x paplay 2>/dev/null; pkill -KILL -x piper 2>/dev/null
     pkill -f 'HiggsTTS.cpp/build-cu/bin/higgs_server --model' 2>/dev/null   # free GPU VRAM
     pactl set-sink-mute "$EC_SINK" 0 2>/dev/null
     notify-send -t 1500 "🔇 live conversation off" 2>/dev/null
